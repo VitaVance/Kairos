@@ -1,13 +1,14 @@
 import type { KeyboardEvent as ReactKeyboardEvent, MouseEvent as ReactMouseEvent } from 'react';
 import type { Task, TaskList } from '@todolist/core';
-import { daysFromToday, quadrantOf, todayLocal, urgencyOf } from '@todolist/core';
+import { daysFromToday, isOverdue, quadrantOf, todayLocal, urgencyOf } from '@todolist/core';
 import { urgencyBadge } from './urgency-badge';
 import type { UrgencyBadge } from './urgency-badge';
 import { Checkbox, useTranslation } from '@todolist/ui';
 import type { QuadrantKey } from '@todolist/ui';
 import type { Instant, LocalDate, TaskId } from '@todolist/core';
 import { listDisplayName } from '@todolist/core';
-import { formatDue } from '../task/due-label';
+import { ladderLabel } from '../task/time-ladder';
+import { TimeLadder } from '../task/TimeLadder';
 import { shouldActivateRow } from '../task/row-click';
 import type { ClickNode } from '../task/row-click';
 
@@ -66,26 +67,15 @@ export interface QuadrantRowProps {
 }
 
 /**
- * Row meta: the due date when there is one, otherwise the task's list. The due
- * wording comes from `formatDue` — the same helper the flat rows use — so the
- * two surfaces can never drift (this file used to keep its own copy).
+ * 行尾那一格：说清「什么时候」（ADR 0004 §2 的时间阶梯）。
  *
- * The list label is resolved through `listDisplayName`, so a system inbox shows
- * the catalog's word for it (and follows a language switch), while a user list
- * keeps its stored name. `inboxLabel` is the already-translated fallback used
- * when the task's list is missing from the snapshot.
+ * 没有日期时退回清单名 —— 这一格不该是空的，它要么回答「什么时候」，
+ * 要么回答「属于哪儿」。两件事都由同一个形状承担，所以形状本身先说话：
+ * 一个实心方框永远是一整天，一枚钟表永远是一个时刻。
+ *
+ * 清单名走 `listDisplayName`，所以系统收集箱会显示目录里的词（并跟随
+ * 语言切换），而用户自建的清单保留它存下来的名字。
  */
-function metaLabel(
-  task: Task,
-  list: TaskList | undefined,
-  today: LocalDate,
-  inboxLabel: string,
-): string {
-  const due = formatDue(task, today);
-  if (due.length > 0) return due;
-  return list === undefined ? inboxLabel : listDisplayName(list, inboxLabel);
-}
-
 export function QuadrantRow({
   task,
   lists,
@@ -99,10 +89,9 @@ export function QuadrantRow({
   now,
   fresh = false,
   leaving = false,
-}: QuadrantRowProps) {
-  const { t } = useTranslation('lists');
+}: QuadrantRowProps) {  const { t } = useTranslation('lists');
   const list = lists.find((l) => l.id === task.listId);
-  const meta = metaLabel(task, list, today, t('quadrant.inbox'));
+  const ladder = ladderLabel(task, today);
   const done = task.status === 'done';
   const quadrant = taskQuadrant(task);
   /*
@@ -200,7 +189,27 @@ export function QuadrantRow({
           {badgeText(badge, t)}
         </span>
       )}
-      <span className="qz-row__meta">{meta}</span>
+      {/*
+        顺序和设计稿一致：标题 → 为什么急 → 什么时候 → 打开。
+
+        「为什么急」在时间之前，因为它是**这一行此刻的判决**（已过期 / 你标的），
+        而时间是这件事的**属性**。判决比属性更该被优先读到 —— 用户扫一行，
+        先问「这事着什么急」，再问「什么时候」。
+
+        这两项原来挤在同一格（「今天截止 · 已过期 · 11月25日」），
+        读起来是两个词并排打架：「今天」和「已过期」互相取消对方。
+        拆成两格后，形状（`TimeLadder`）负责时间，颜色（`qz-row__why`）负责紧急。
+      */}
+      <TimeLadder
+        rung={ladder.rung}
+        lead={ladder.lead}
+        main={ladder.main}
+        fallbackLabel={
+          list === undefined ? t('quadrant.inbox') : listDisplayName(list, t('quadrant.inbox'))
+        }
+        fallbackColor={list?.color}
+        late={isOverdue(task, now)}
+      />
       {onOpen ? (
         // Labelled, not a mystery glyph — and it stays even though the row
         // body now opens the task too, because a visible affordance is what

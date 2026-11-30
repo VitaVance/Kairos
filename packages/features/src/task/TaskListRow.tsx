@@ -1,14 +1,32 @@
 import { useEffect, useState } from 'react';
 import type { MouseEvent as ReactMouseEvent } from 'react';
-import type { LocalDate, Task, TaskId } from '@todolist/core';
+import type { Instant, LocalDate, Task, TaskId } from '@todolist/core';
+import { isOverdue } from '@todolist/core';
 import { Checkbox, useTranslation } from '@todolist/ui';
-import { formatDue } from './due-label';
+import { ladderLabel } from './time-ladder';
+import { TimeLadder } from './TimeLadder';
 import type { ClickNode } from './row-click';
 import { shouldActivateRow } from './row-click';
 
 export interface TaskListRowProps {
   task: Task;
   today: LocalDate;
+  /**
+   * 未排期时这一格显示什么。清单表面本来不写清单名（整屏是一个清单），
+   * 但扁平清单会跨清单混排（今天 / 最近 7 天 / 全部），所以那里必须给。
+   *
+   * 不给时未排期的行只剩一道裸横线 —— 那是有意义的下限（「没有时间」），
+   * 但一行里只有一个减号读不出任何东西。
+   */
+  fallbackLabel?: string;
+  fallbackColor?: string;
+  /**
+   * The clock, for the overdue shape. Typed as `Instant` so it matches the
+   * prop every other clock-aware surface takes; optional so a caller that only
+   * renders an archive (or a story) need not invent one — without it the row
+   * simply never claims to be late.
+   */
+  now?: Instant;
   /** Row-body click and the chevron both open the detail panel. */
   onOpen: (id: TaskId) => void;
   /** Checkbox only — completing is the one destructive gesture on the row. */
@@ -30,12 +48,22 @@ export interface TaskListRowProps {
  * title — the row you meant to read became the row you finished. Opening is
  * reversible, so it gets the large target.
  */
-export function TaskListRow({ task, today, onOpen, onToggle, onDelete, fresh = false }: TaskListRowProps) {
+export function TaskListRow({
+  task,
+  today,
+  now,
+  fallbackLabel,
+  fallbackColor,
+  onOpen,
+  onToggle,
+  onDelete,
+  fresh = false,
+}: TaskListRowProps) {
   const { t } = useTranslation('task');
   const { t: tCommon } = useTranslation('common');
   const [confirming, setConfirming] = useState(false);
   const done = task.status === 'done';
-  const due = formatDue(task, today);
+  const ladder = ladderLabel(task, today);
 
   // A row element can be reused for a different task (filter change, list
   // reorder). The armed state belongs to the task it was armed for, so drop it
@@ -69,8 +97,19 @@ export function TaskListRow({ task, today, onOpen, onToggle, onDelete, fresh = f
       />
       <span className="tk-row__title">{task.title}</span>
 
-      {due.length > 0 ? <span className="tk-row__due">{due}</span> : null}
-
+      {/*
+        未排期时退回清单名 —— 扁平清单跨清单混排，「无日期」那一组里
+        一行只有一道横线的话，这一格就白占了。有日期的行用形状说话，
+        没有日期的行用归属说话。
+      */}
+      <TimeLadder
+        rung={ladder.rung}
+        lead={ladder.lead}
+        main={ladder.main}
+        fallbackLabel={fallbackLabel}
+        fallbackColor={fallbackColor}
+        late={now !== undefined && isOverdue(task, now)}
+      />
       <button
         type="button"
         className={`tk-row__delete${confirming ? ' tk-row__delete--confirm' : ''}`}

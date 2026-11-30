@@ -601,9 +601,99 @@ describe('hover grounds stay neutral where the tint would fail', () => {
       const declared = declaredValue(css, hook.selector, 'background');
       expect(
         declared,
-        `${hook.selector}: background is "${declared ?? '<missing>'}", expected var(${hook.sourceTokens[0]})`,
+        `${hook.selector}: background is "${declared ?? '<missing>'}"; expected var(${hook.sourceTokens[0]})`,
       ).toBe(`var(${hook.sourceTokens[0]})`);
       expect(declared).not.toContain(hook.hookToken);
     });
   }
+});
+
+/**
+ * 时间阶梯（ADR 0004 §2）: the four rungs, each measured on the ground it
+ * actually paints on.
+ *
+ * This is the rung set the *product* ships — day / period / time / none.
+ * The design fragment also draws week/month, but those need the model fields
+ * that arrive with phase B, so asserting them here would pin a colour for a
+ * shape nothing can render yet.
+ *
+ * The `time` rung is the one that breaks naive testing: its ground is *ink*
+ * and its text is *surface*, the inverse of every other row. A test that
+ * assumed "text on surface" would pass it in light mode and be meaningless in
+ * dark — so the fill pair is stated explicitly rather than inherited.
+ */
+describe('the time ladder stays legible on the ground it paints', () => {
+  const LADDER_CSS = readRepoFile('packages/features/src/styles.css');
+
+  /** The rungs whose chip paints a fill, and what that fill is. */
+  const FILLED_RUNGS: { rung: string; fill: string; preOpacity?: number }[] = [
+    { rung: 'day', fill: '--tl-surface-subtle' },
+    { rung: 'period', fill: '--tl-surface-subtle' },
+    // 0.9 is the "quiet half" on the inverted chip; see the rule's comment for
+    // why 0.72 and 0.82 both measured under 4.5.
+    { rung: 'time', fill: '--tl-text', preOpacity: 0.9 },
+  ];
+
+  it('keeps the inverted rung inverted, and the quiet half at 0.9', () => {
+    // If someone flips `time` back to a tinted chip, every contrast number
+    // below would be measured against the wrong ground and still "pass".
+    expect(declaredValue(LADDER_CSS, '.lad--time', 'background')).toBe('var(--tl-text)');
+    expect(declaredValue(LADDER_CSS, '.lad--time', 'color')).toBe('var(--tl-surface)');
+    const preRule = ruleBlocks(LADDER_CSS).find((b) => b.selector === '.lad--time .lad__pre');
+    expect(preRule?.decls.get('opacity')).toBe('0.9');
+  });
+
+  for (const { rung, fill, preOpacity } of FILLED_RUNGS) {
+    it(`.lad--${rung} clears 4.5:1 for both halves`, () => {
+      const inkToken = rung === 'time' ? '--tl-surface' : '--tl-text';
+      for (const combo of COMBOS) {
+        const ground = surfaceOf(combo.name, [fill]);
+        const ink = resolveToken(combo.name, inkToken);
+        const ratio = contrastRatio(ink, ground);
+        expect(
+          ratio,
+          `.lad--${rung} [${combo.name}] ${inkToken} on ${fill} = ${ratio.toFixed(2)}:1, needs ≥ 4.5:1`,
+        ).toBeGreaterThanOrEqual(4.5);
+
+        // The date half is dimmed. Measured as the *composited* colour, which
+        // is the only number the eye ever sees.
+        if (preOpacity === undefined) continue;
+        const quiet: Color = [ink[0], ink[1], ink[2], preOpacity];
+        const quietRatio = contrastRatio(over(quiet, ground), ground);
+        expect(
+          quietRatio,
+          `.lad--${rung} .lad__pre [${combo.name}] at ${preOpacity} = ${quietRatio.toFixed(2)}:1, needs ≥ 4.5:1`,
+        ).toBeGreaterThanOrEqual(4.5);
+      }
+    });
+  }
+
+  it('never dims an unfilled rung with opacity — it changes the token instead', () => {
+    // `none` and the overdue variants sit on the row ground, so their legibility
+    // depends on picking a readable ink, not on a blend factor that would
+    // silently drop with the surface.
+    for (const sel of ['.lad--none', '.lad.is-late', '.lad.is-passed']) {
+      const block = ruleBlocks(LADDER_CSS).find((b) => b.selector.split(',').map((s) => s.trim()).includes(sel));
+      expect(block, `${sel} has no rule`).toBeDefined();
+      expect(block?.decls.get('opacity'), `${sel} must not set opacity`).toBeUndefined();
+    }
+    // Every unfilled ink must be a real token — a literal could drift per palette.
+    expect(declaredValue(LADDER_CSS, '.lad__pre', 'color')).toBe('var(--tl-text-secondary)');
+    expect(declaredValue(LADDER_CSS, '.lad--none', 'color')).toBe('var(--tl-text-secondary)');
+  });
+
+  it('clears 4.5:1 for the unfilled rungs on every row ground', () => {
+    // The row ground is what the chip sits on when it has no fill of its own:
+    // the card surface, then the same surface on hover.
+    for (const combo of COMBOS) {
+      for (const ground of [['--tl-surface'], ['--tl-surface-hover']]) {
+        const quiet = resolveToken(combo.name, '--tl-text-secondary');
+        const ratio = contrastRatio(quiet, surfaceOf(combo.name, ground));
+        expect(
+          ratio,
+          `.lad__pre [${combo.name}] on ${ground.join('+')} = ${ratio.toFixed(2)}:1, needs ≥ 4.5:1`,
+        ).toBeGreaterThanOrEqual(4.5);
+      }
+    }
+  });
 });

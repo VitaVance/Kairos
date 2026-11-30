@@ -1,7 +1,14 @@
-import { useId, useMemo } from 'react';
-import type { LocalDate, Task, TaskId, TaskList } from '@todolist/core';
-import { addDays, compareTasks, daysFromToday, startOfWeek } from '@todolist/core';
+import { useCallback, useId, useMemo } from 'react';
+import type { Instant, LocalDate, Task, TaskId, TaskList } from '@todolist/core';
+import {
+  addDays,
+  compareTasks,
+  daysFromToday,
+  listDisplayName,
+  startOfWeek,
+} from '@todolist/core';
 import { EmptyState, useTranslation } from '@todolist/ui';
+import { useNowInstant } from '../shared/useNow';
 import { QuickAdd } from './QuickAdd';
 import { TaskListRow } from './TaskListRow';
 import './task-list.css';
@@ -110,13 +117,14 @@ export interface TaskListScreenProps {
 /**
  * Flat task list grouped by due date.
  *
- * `lists` is part of the screen's contract but no row needs it: `TaskListRow`
- * is deliberately presentational and resolve its display from the task alone.
- * Keeping the prop means the shell can pass the same list snapshot it already
- * holds without this screen silently changing shape later.
+ * `lists` is used for one thing only: a row with no date shows the name (and
+ * colour) of the list it belongs to, because this screen mixes lists together
+ * and "no date" would otherwise be a column of bare dashes. A single-list
+ * surface does not need it, which is why `TaskListRow` treats it as optional.
  */
 export function TaskListScreen({
   tasks,
+  lists,
   today,
   onOpenTask,
   onToggle,
@@ -125,11 +133,26 @@ export function TaskListScreen({
   onCreate,
 }: TaskListScreenProps) {
   const { t } = useTranslation('task');
+  const { t: tLists } = useTranslation('lists');
+  const now = useNowInstant(true) as Instant;
   const groups = useMemo(
     () => groupTasksByDue(tasks, today, (key) => t(GROUP_LABEL_KEY[key])),
     [tasks, today, t],
   );
   const baseId = useId();
+
+  /**
+   * 未排期那一行的归属。系统收集箱显示目录里的词（跟随语言切换），
+   * 用户自建清单保留它存下来的名字 —— 与板上同一个规则。
+   */
+  const listLabelOf = useCallback(
+    (task: Task): string => {
+      const list = lists.find((l) => l.id === task.listId);
+      const inboxWord = tLists('quadrant.inbox');
+      return list === undefined ? inboxWord : listDisplayName(list, inboxWord);
+    },
+    [lists, tLists],
+  );
 
   return (
     <div className="flat-screen">
@@ -167,6 +190,14 @@ export function TaskListScreen({
                     <TaskListRow
                       task={task}
                       today={today}
+                      now={now}
+                      /*
+                       * 这一屏跨清单混排（今天 / 最近 7 天 / 全部），
+                       * 所以未排期的行必须说清它属于哪个清单 ——
+                       * 否则「无日期」那一组是一列光秃秃的减号。
+                       */
+                      fallbackLabel={listLabelOf(task)}
+                      fallbackColor={lists.find((l) => l.id === task.listId)?.color}
                       onOpen={onOpenTask}
                       onToggle={onToggle}
                       onDelete={onDelete}

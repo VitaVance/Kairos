@@ -144,6 +144,44 @@ export const BellIcon = (p: IconProps) => (
   </Svg>
 );
 
+/* ---------------------------------------------------------------------------
+ * Time ladder — one glyph per rung (ADR 0004 §2)
+ *
+ * The shape, the border and the glyph all say the same thing three times over.
+ * That redundancy is the point: a row carrying only the word 「下午」 is a
+ * label, while a row carrying a half-filled circle *and* the word is a shape
+ * you can learn once and then recognise at a glance across every surface.
+ *
+ * `TimeNoneIcon` is a single rule, deliberately: "no time" has no container,
+ * so it must not look like a badge that happens to be empty.
+ * ------------------------------------------------------------------------- */
+
+/** 「某天」— a whole day: square-ish, with a single dot. */
+export const TimeDayIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <rect x="4" y="4" width="16" height="16" rx="3" />
+    <circle cx="12" cy="12" r="2.2" fill="currentColor" stroke="none" />
+  </Svg>
+);
+
+/** 「某天下午」— half a day: the same circle, filled only on one side. */
+export const TimePeriodIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <circle cx="12" cy="12" r="9" />
+    <path d="M12 3a9 9 0 0 1 0 18Z" fill="currentColor" stroke="none" />
+  </Svg>
+);
+
+/** 「几点」— one moment: a clock. */
+export const TimeClockIcon = ClockIcon;
+
+/** 「不限」— no time: a bare rule, no container. */
+export const TimeNoneIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M6 12h12" />
+  </Svg>
+);
+
 export const HelpIcon = (p: IconProps) => (
   <Svg {...p}>
     <circle cx="12" cy="12" r="9" />

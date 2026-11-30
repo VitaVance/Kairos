@@ -281,16 +281,10 @@
     opacity 160ms var(--tl-ease-out);
 }
 
-.qz-row__meta {
-  flex: none;
-  font-size: var(--tl-font-size-xs);
-  /* A quiet label, not the first thing the eye should land on. Tertiary is
-     4.6:1 on the card but only 4.0–4.35:1 on `--tl-surface-hover` in every
-     palette, and the whole row gets that ground on hover — secondary holds
-     4.6:1+ on both, so it is the muted step that survives interaction. */
-  color: var(--tl-text-secondary);
-  font-variant-numeric: tabular-nums;
-}
+/*
+ * 行尾那段「什么时候」的样式已经搬到 `.lad` 系列（ADR 0004 §2 的时间阶梯），
+ * 因为同一个形状要在四象限板和扁平清单上长得一样。这里不再有行专属规则。
+ */
 
 .qz-row--done .qz-row__title {
   color: var(--tl-text-secondary);
@@ -1038,6 +1032,150 @@
   list-style: none;
 }
 
+/* ============================================================================
+   时间阶梯：一档一形（ADR 0004 §2）
+   ----------------------------------------------------------------------------
+   一件事「说到多细」决定它长什么形状。用户只需要记四个词，形状是它们的
+   视觉对应物：
+
+     某天      实线方角 + 实心底       —— 一整天
+     某天下午  实线圆角 + 半填圆       —— 一天的一半
+     几点      深实心 + 钟表 + 粗数字   —— 一个时刻
+     不限      没有容器，只剩一道横线   —— 没有时间
+
+   为什么形状必须不同：行上的文字说「今天」「下午」「14:00」，这三件事在
+   数据上都只是一个日期字段的不同精度。只靠文字区分，用户读到的是一个
+   句子；有了形状，他一眼看到的是「这件事有多粗」。板和清单共用这一套 ——
+   同一件事在两处长成两个样，正是 v2 之前那版「七个格子七件事」的同一类错误。
+
+   颜色只做**第二重**编码（逾期/窗口已过），形状本身从不因状态改变 ——
+   否则「一枚红色时钟」就不再是「时刻」这个类别，而只是一块红色。
+   ========================================================================== */
+.lad {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--tl-space-1);
+  flex: none;
+  block-size: 22px;
+  padding-inline: var(--tl-space-compact);
+  border: 1px solid transparent;
+  border-radius: var(--tl-radius-sm);
+  background: transparent;
+  color: var(--tl-text-secondary);
+  font-size: var(--tl-font-size-xs);
+  /* 1.35 rather than 1: an 11–12px box clips CJK glyphs by ~2px top and
+     bottom, which reads as "the text is cut" rather than "the row is dense". */
+  line-height: 1.35;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.lad > svg {
+  inline-size: 13px;
+  block-size: 13px;
+  flex: none;
+}
+
+/* 日期是「安静的那一半」：几乎每件事都有，不是这一条的特征。
+   用 secondary 而不是 tertiary：tertiary 在 `--tl-surface-subtle`（day/period
+   档的底）上实测 4.26–4.46:1，浅色三套皮肤全都低于 4.5 的文字下限。
+   secondary 在同样的底上是 4.9–5.3。 */
+.lad__pre {
+  color: var(--tl-text-secondary);
+  font-weight: var(--tl-font-weight-regular);
+}
+
+.lad__dot {
+  inline-size: 6px;
+  block-size: 6px;
+  border-radius: var(--tl-radius-full);
+  flex: none;
+}
+
+/* 某天 —— 实线方角 + 实心底。最「实」的一档：它真的是整天被占了。 */
+.lad--day {
+  border-color: var(--tl-border-strong);
+  background: var(--tl-surface-subtle);
+  color: var(--tl-text);
+  font-weight: var(--tl-font-weight-medium);
+}
+
+/* 某天下午 —— 同样的实心底，但圆角 + 半填圆图标：半天是「一天的一半」。 */
+.lad--period {
+  border-color: var(--tl-border-strong);
+  border-radius: var(--tl-radius-full);
+  background: var(--tl-surface-subtle);
+  color: var(--tl-text);
+}
+
+/* 几点 —— 唯一一个反白的一档。时刻最具体，也最该被一眼挑出来。
+   颜色取 `--tl-text` 而不是 `--tl-accent`：这个是「墨」，不是「品牌」；
+   六套皮肤里 `--tl-text` 永远是最高对比的那一对（对 surface 13–19:1）。 */
+.lad--time {
+  border-color: var(--tl-text);
+  background: var(--tl-text);
+  color: var(--tl-surface);
+  font-weight: var(--tl-font-weight-semibold);
+}
+
+/* 某天 / 半天逾期：底色已经浅，只需换边框和字色。
+   这一条必须排在时刻档之前 —— 两者都以 `.lad` 开头、特异性都是两段类，
+   后写的赢。放在后面会把 `.lad--time.is-late` 的 `color` 一起掀掉，
+   于是 v2 的第一版出现了「红底红字」的黑条。 */
+.lad.is-late {
+  border-color: var(--tl-danger-ink);
+  color: var(--tl-danger-ink);
+}
+
+.lad--day.is-late,
+.lad--period.is-late {
+  background: var(--tl-danger-tint);
+}
+
+/* 时刻 + 逾期 —— 整枚翻成危险色。
+   这里不能只染边框：`.lad--time` 的底是深墨，深墨底上的危险色边框在
+   浅色皮肤里几乎看不见（1.4:1）。整枚反白成 danger-ink 底 + surface 字，
+   危险色作为**填充**时对比度由它自己承担，白字在黑化后的红上都过 4.5。
+
+   「日期那一半」的静音不在这里另设一档：两条规则都压同一对颜色，
+   分两个不透明度只会让其中一条必然踩到 4.5 以下 —— 统一走上面那条 0.9。 */
+.lad--time.is-late {
+  border-color: var(--tl-danger-ink);
+  background: var(--tl-danger-ink);
+  color: var(--tl-surface);
+}
+/* 在深底上「静音」不能靠再压暗，只能靠降低不透明度 —— 白字压白底不存在。
+   0.9 而不是 0.72：白字压墨底本来有 5.6–6.2，压到 0.72 只剩 3.94
+   （refined 浅色实测），0.82 也只有 4.37 —— 都低于 4.5 的文字下限。
+   0.9 落在 5.0–5.3，仍然是「安静的那一半」，只是没有灰到读不清。 */
+.lad--time .lad__pre {
+  color: inherit;
+  opacity: 0.9;
+  font-weight: var(--tl-font-weight-medium);
+}
+
+/* 不限 —— 没有容器。它不该看起来像一个恰好空了的徽标。
+   字的颜色和 `.lad__pre` 同级而不是 tertiary：这一格是整行唯一的信息，
+   它不能比日期那半还淡。 */
+.lad--none {
+  color: var(--tl-text-secondary);
+  padding-inline: var(--tl-space-1);
+  gap: var(--tl-space-compact);
+}
+
+.lad--none > svg {
+  opacity: 0.8;
+}
+
+/* ---- 状态：颜色变，形状不变 ----------------------------------------------
+   逾期与「窗口已过」是第二重编码。文字本身（行上的「已过期」）已经说清了
+   状态，颜色只是让它在扫视时更快被捡起来。
+   ------------------------------------------------------------------------ */
+.lad.is-passed {
+  border-color: var(--tl-warning-ink);
+  color: var(--tl-warning-ink);
+}
+
 .tv__item {
   position: relative;
   display: grid;
@@ -1192,10 +1330,35 @@
   }
 }
 
-@media (max-width: 880px) {
+/*
+ * 单列断点定在 1024，不是 880。
+ *
+ * 880 时两列各约 275px 宽，而行里现在有三样固定宽度的东西：时间阶梯
+ * （最长「昨天 17:00」约 88px）、为什么急的一枚标记（约 36px）、打开按钮
+ * （32px），再加抓手、复选框和间距，固定部分就占掉 238px。标题被压成
+ * 一个字，行还会横向溢出 —— 这不是「有点挤」，是这一屏不能用了。
+ *
+ * 一列要能体面地放下一行，卡片至少需要 ~330px；加上侧栏与留白，窗口
+ * 宽度得在 1000 以上。取 1024 这个标准断点，比按像素算出来的 1000 更好记，
+ * 也顺手覆盖了常见的 1024 宽屏。
+ */
+@media (max-width: 1024px) {
   .qz-grid {
     grid-template-columns: 1fr;
     grid-template-rows: none;
+    /*
+     * `flex: none` 是这里的关键，不是 `height: auto`。
+     *
+     * 基础规则给了 `.qz-grid { flex: 1 }`，而它的父级是定高的 flex 列。
+     * 在 flex 上下文里 `flex-basis: 0 + grow: 1` 会**无视** `height: auto`：
+     * 容器仍然分到固定的 699px，于是四条 auto 行被 `align-content: stretch`
+     * 均分成 165.75px，而卡片内容有 295px —— 每张卡都溢出自己的行，
+     * 压到下一张卡上面。截图里「重要不紧急」的标题被上一张卡的第十行盖住，
+     * 就是这个。
+     *
+     * 一列之后高度必须由内容决定，所以要把 flex 增长整个关掉。
+     */
+    flex: none;
     height: auto;
     /* Stacked cards size to their content, so the inner scroll body must not
        claim `flex: 1` of a height that no longer exists — it gets a viewport
@@ -1606,12 +1769,10 @@
   text-decoration: line-through;
 }
 
-.tk-row__due {
-  flex: none;
-  font-size: var(--tl-font-size-xs);
-  color: var(--tl-text-secondary);
-  font-variant-numeric: tabular-nums;
-}
+/*
+ * 「什么时候」那一格现在由 `.lad`（时间阶梯）承担，不再是单独一行日期文字。
+ * 两个表面共用同一个组件，所以这里只留位置规则，形状规则在 `.lad` 里。
+ */
 
 .tk-row__delete {
   flex: none;
