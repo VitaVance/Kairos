@@ -3,6 +3,7 @@ import type {
   DuePeriod,
   EventId,
   Instant,
+  Item,
   ListId,
   LocalDate,
   Task,
@@ -232,4 +233,94 @@ function decodeDuePeriod(value: unknown): DuePeriod | null {
 
 function describe(value: unknown): string {
   return value === null ? 'null' : `${typeof value}(${String(value)})`;
+}
+
+// ---------------------------------------------------------------------------
+// items (schema v6, ADR 0008)
+// ---------------------------------------------------------------------------
+
+export interface ItemRow {
+  readonly id: unknown;
+  readonly list_id: unknown;
+  readonly title: unknown;
+  readonly notes: unknown;
+  readonly status: unknown;
+  readonly important: unknown;
+  readonly urgent: unknown;
+  readonly granularity: unknown;
+  readonly start_at: unknown;
+  readonly end_at: unknown;
+  readonly due_date: unknown;
+  readonly due_period: unknown;
+  readonly blocks_time: unknown;
+  readonly recurrence: unknown;
+  readonly completed_at: unknown;
+  readonly created_at: unknown;
+  readonly updated_at: unknown;
+}
+
+export function rowToItem(row: ItemRow): Item {
+  return {
+    id: requireString(row.id, 'items', 'id'),
+    // 可空：无清单的日程（events.list_id 是 ON DELETE SET NULL）。
+    // 空字符串也读成「没有清单」—— 旧的 itemFromEvent 用它表示同一个意思。
+    listId: emptyToNull(nullableString(row.list_id)),
+    title: requireString(row.title, 'items', 'title'),
+    notes: requireString(row.notes, 'items', 'notes'),
+    status: decodeStatus(row.status),
+    important: decodeBoolean(row.important, 'items', 'important'),
+    urgent: decodeBoolean(row.urgent, 'items', 'urgent'),
+    granularity: decodeGranularity(row.granularity),
+    startAt: nullableString(row.start_at) as Instant | null,
+    endAt: nullableString(row.end_at) as Instant | null,
+    dueDate: nullableString(row.due_date) as LocalDate | null,
+    duePeriod: nullableString(row.due_period) as DuePeriod | null,
+    blocksTime: decodeBoolean(row.blocks_time, 'items', 'blocks_time'),
+    recurrence: decodeRecurrenceValue(row.recurrence),
+    completedAt: nullableString(row.completed_at) as Instant | null,
+    createdAt: requireString(row.created_at, 'items', 'created_at') as Instant,
+    updatedAt: requireString(row.updated_at, 'items', 'updated_at') as Instant,
+  };
+}
+
+export function itemToRow(item: Item): Record<string, unknown> {
+  return {
+    id: item.id,
+    list_id: item.listId === '' ? null : item.listId,
+    title: item.title,
+    notes: item.notes,
+    status: item.status,
+    important: item.important ? 1 : 0,
+    urgent: item.urgent ? 1 : 0,
+    granularity: item.granularity,
+    start_at: item.startAt,
+    end_at: item.endAt,
+    due_date: item.dueDate,
+    due_period: item.duePeriod,
+    blocks_time: item.blocksTime ? 1 : 0,
+    recurrence: encodeRecurrenceValue(item.recurrence),
+    completed_at: item.completedAt,
+    created_at: item.createdAt,
+    updated_at: item.updatedAt,
+  };
+}
+
+const GRANULARITIES: readonly Item['granularity'][] = ['none', 'day', 'period', 'time'];
+
+/**
+ * A CHECK constraint already rejects anything else, so this only fires on a
+ * database that predates the constraint or was edited by hand. Failing loudly
+ * is right: guessing a granularity would silently reschedule someone's task.
+ */
+function decodeGranularity(value: unknown): Item['granularity'] {
+  const text = requireString(value, 'items', 'granularity');
+  if ((GRANULARITIES as readonly string[]).includes(text)) {
+    return text as Item['granularity'];
+  }
+  throw new RowDecodeError('items', `unknown granularity "${text}"`);
+}
+
+/** 「没有清单」在领域里由 `''` 表示（沿用 `itemFromEvent` 的约定）。 */
+function emptyToNull(value: string | null): string {
+  return value === null ? '' : value;
 }

@@ -4,6 +4,10 @@ import type {
   EventId,
   EventRepository,
   Instant,
+  Item,
+  ItemPatch,
+  ItemRepository,
+  NewItem,
   ListId,
   ListRepository,
   NewEvent,
@@ -20,23 +24,28 @@ import { EntityNotFoundError, InvalidEntityError } from '../errors.js';
 import {
   EVENT_FIELD_COLUMNS,
   EVENT_PATCH_FIELDS,
+  ITEM_FIELD_COLUMNS,
+  ITEM_PATCH_FIELDS,
   LIST_FIELD_COLUMNS,
   LIST_PATCH_FIELDS,
   TASK_FIELD_COLUMNS,
   TASK_PATCH_FIELDS,
   buildAssignments,
+  encodeItemFieldValue,
   encodeTaskFieldValue,
 } from '../fields.js';
 import type { SqlDriver } from '../sql-driver.js';
 import {
   eventToRow,
+  itemToRow,
   listToRow,
   rowToEvent,
+  rowToItem,
   rowToList,
   rowToTask,
   taskToRow,
 } from './mapping.js';
-import type { EventRow, ListRow, TaskRow } from './mapping.js';
+import type { EventRow, ItemRow, ListRow, TaskRow } from './mapping.js';
 
 /**
  * SQLite-backed repositories over the platform-neutral `SqlDriver`.
@@ -363,5 +372,127 @@ export class SqliteSettingsRepository {
        ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`,
       [key, value, this.clock.now()],
     );
+  }
+}
+
+/**
+ * `items` 仓库（schema v6，ADR 0008）。
+ *
+ * 和上面三个旧仓库的差别只有一处，但它很重要：**`list({from, to})` 用区间
+ * 重叠语义**，不是「起点落在范围内」。
+ *
+ * 差别只在一件跨天的事上。08:00–次日 10:00 的出差，起点在前一天；按起点
+ * 过滤，第二天那一格看不到它 —— 而它明明占着那一天。日历问的是「这一天
+ * 被什么占着」，不是「这一天有什么开始了」。
+ *
+ * 没有终点的事项（`end_at IS NULL`）用一个瞬时时长处理：`start_at` 就是
+ * 它占的那一点，所以判据退化成「起点在范围内」。
+ */
+export class SqliteItemRepository implements ItemRepository {
+  constructor(
+    private readonly driver: SqlDriver,
+    private readonly ids: IdGenerator,
+  ) {}
+
+  async list(filter?: {
+    listId?: ListId;
+    status?: Item['status'];
+    from?: Instant;
+    to?: Instant;
+  }): Promise<readonly Item[]> {
+    const where: string[] = [];
+    const params: unknown[] = [];
+    if (filter?.listId !== undefined) {
+      where.push('list_id = ?');
+      params.push(filter.listId);
+    }
+    if (filter?.status !== undefined) {
+      where.push('status = ?');
+      params.push(filter.status);
+    }
+    if (filter?.from !== undefined) {
+      where.push("COALESCE(end_at, start_at) > ?");
+      params.push(filter.from);
+    }
+    if (filter?.to !== undefined) {
+      where.push('start_at < ?');
+      params.push(filter.to);
+    }
+    const clause = where.length > 0 ? ` WHERE ${where.join(' AND ')}` : '';
+    const rows = await this.driver.query<ItemRow>(
+      `SELECT * FROM items${clause} ORDER BY created_at ASC`,
+      params,
+    );
+    return rows.map(rowToItem);
+  }
+
+  async get(id: string): Promise<Item | null> {
+    const rows = await this.driver.query<ItemRow>('SELECT * FROM items WHERE id = ? LIMIT 1', [id]);
+    const row = rows[0];
+    return row ? rowToItem(row) : null;
+  }
+
+  async create(input: NewItem, now: Instant): Promise<Item> {
+    if (input.listId === undefined) {
+      throw new InvalidEntityError('item', 'listId is required');
+    }
+    const granularity = input.granularity ?? 'none';
+    const item: Item = {
+      id: this.ids.task(),
+      listId: input.listId,
+      title: input.title,
+      notes: input.notes ?? '',
+      status: 'open',
+      important: input.important ?? false,
+      urgent: input.urgent ?? false,
+      granularity,
+      startAt: input.startAt ?? null,
+      endAt: input.endAt ?? null,
+      dueDate: input.dueDate ?? null,
+      duePeriod: input.duePeriod ?? null,
+      blocksTime: input.blocksTime ?? false,
+      recurrence: input.recurrence ?? null,
+      completedAt: null,
+      createdAt: now,
+      updatedAt: now,
+    };
+    const row = itemToRow(item);
+    await this.driver.execute(insertSql('items', row), insertValues(row));
+    return item;
+  }
+
+  async restore(item: Item): Promise<Item> {
+    const row = itemToRow(item);
+    await this.driver.execute(insertSql('items', row), insertValues(row));
+    return item;
+  }
+
+  async update(id: string, patch: ItemPatch, now: Instant): Promise<Item> {
+    const { set, values } = buildAssignments(
+      ITEM_PATCH_FIELDS,
+      ITEM_FIELD_COLUMNS,
+      patch as Readonly<Record<string, unknown>>,
+      encodeItemFieldValue,
+    );
+
+    // An empty patch is a deliberate no-op: no UPDATE, no updatedAt bump.
+    if (set.length === 0) {
+      const current = await this.get(id);
+      if (!current) throw new EntityNotFoundError('item', id, 'update');
+      return current;
+    }
+
+    await this.driver.execute(
+      `UPDATE items SET ${set.join(', ')}, updated_at = ? WHERE id = ?`,
+      [...values, now, id],
+    );
+
+    const updated = await this.get(id);
+    if (!updated) throw new EntityNotFoundError('item', id, 'update');
+    return updated;
+  }
+
+  async remove(id: string): Promise<void> {
+    await this.driver.execute('DELETE FROM items WHERE id = ?', [id]);
   }
 }

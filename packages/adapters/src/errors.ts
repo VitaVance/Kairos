@@ -1,6 +1,6 @@
 /** Typed failures so callers never have to parse driver error strings. */
 
-export type EntityKind = 'task' | 'list' | 'event';
+export type EntityKind = 'task' | 'list' | 'event' | 'item';
 
 /**
  * Thrown by write operations when the target row is missing.

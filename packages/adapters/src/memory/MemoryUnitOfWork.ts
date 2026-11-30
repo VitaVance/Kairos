@@ -3,8 +3,11 @@ import type {
   Clock,
   EventId,
   Instant,
+  Item,
+  ItemPatch,
   ListId,
   NewEvent,
+  NewItem,
   NewList,
   NewTask,
   Task,
@@ -16,6 +19,7 @@ import type {
 import { EntityNotFoundError, InvalidEntityError } from '../errors.js';
 import {
   EVENT_PATCH_FIELDS,
+  ITEM_PATCH_FIELDS,
   LIST_PATCH_FIELDS,
   TASK_PATCH_FIELDS,
 } from '../fields.js';
@@ -41,6 +45,7 @@ export class MemoryUnitOfWork implements UnitOfWork {
   private readonly listRows: TaskList[] = [];
   private readonly taskRows: Task[] = [];
   private readonly eventRows: CalendarEvent[] = [];
+  private readonly itemRows: Item[] = [];
   private readonly settingRows = new Map<string, string>();
   private readonly ids: IdGenerator;
 
@@ -195,6 +200,82 @@ export class MemoryUnitOfWork implements UnitOfWork {
     remove: async (id: EventId): Promise<void> => {
       const index = this.eventRows.findIndex((event) => event.id === id);
       if (index >= 0) this.eventRows.splice(index, 1);
+    },
+  };
+
+  /**
+   * `items`（schema v6，ADR 0008）。
+   *
+   * 范围过滤用**区间重叠**，与 SQLite 版逐字同义 —— 两个适配器在这件事上
+   * 分叉的话，同一份数据在浏览器里和在桌面里会画出两张不同的日历。
+   * SQL 那边是 `COALESCE(end_at, start_at) > from AND start_at < to`。
+   */
+  readonly items = {
+    list: async (filter?: {
+      listId?: ListId;
+      status?: Item['status'];
+      from?: Instant;
+      to?: Instant;
+    }): Promise<readonly Item[]> =>
+      this.itemRows.filter((item) => {
+        if (filter?.listId !== undefined && item.listId !== filter.listId) return false;
+        if (filter?.status !== undefined && item.status !== filter.status) return false;
+        if (filter?.from !== undefined) {
+          const end = item.endAt ?? item.startAt;
+          if (end === null || Date.parse(end) <= Date.parse(filter.from)) return false;
+        }
+        if (filter?.to !== undefined) {
+          if (item.startAt === null || Date.parse(item.startAt) >= Date.parse(filter.to)) return false;
+        }
+        return true;
+      }),
+
+    get: async (id: string): Promise<Item | null> =>
+      this.itemRows.find((item) => item.id === id) ?? null,
+
+    create: async (input: NewItem, now: Instant): Promise<Item> => {
+      if (input.listId === undefined) {
+        throw new InvalidEntityError('item', 'listId is required');
+      }
+      const item: Item = {
+        id: this.ids.task(),
+        listId: input.listId,
+        title: input.title,
+        notes: input.notes ?? '',
+        status: 'open',
+        important: input.important ?? false,
+        urgent: input.urgent ?? false,
+        granularity: input.granularity ?? 'none',
+        startAt: input.startAt ?? null,
+        endAt: input.endAt ?? null,
+        dueDate: input.dueDate ?? null,
+        duePeriod: input.duePeriod ?? null,
+        blocksTime: input.blocksTime ?? false,
+        recurrence: input.recurrence ?? null,
+        completedAt: null,
+        createdAt: now,
+        updatedAt: now,
+      };
+      this.itemRows.push(item);
+      return item;
+    },
+
+    restore: async (item: Item): Promise<Item> => {
+      this.itemRows.push(item);
+      return item;
+    },
+
+    update: async (id: string, patch: ItemPatch, now: Instant): Promise<Item> => {
+      const index = this.itemRows.findIndex((item) => item.id === id);
+      if (index < 0) throw new EntityNotFoundError('item', id, 'update');
+      const next = applyPatch(this.itemRows[index]!, patch, ITEM_PATCH_FIELDS, now);
+      this.itemRows[index] = next;
+      return next;
+    },
+
+    remove: async (id: string): Promise<void> => {
+      const index = this.itemRows.findIndex((item) => item.id === id);
+      if (index >= 0) this.itemRows.splice(index, 1);
     },
   };
 

@@ -138,3 +138,58 @@ export function buildAssignments(
 export function taskPatchRecord(patch: TaskPatch): Record<string, unknown> {
   return patch as Record<string, unknown>;
 }
+
+/**
+ * `items` 的可改字段（schema v6，ADR 0008）。
+ *
+ * 和 `TASK_PATCH_FIELDS` 的差别是这一组**故意包含** `granularity`、
+ * `startAt`、`endAt`、`blocksTime` —— 这四样正是「一个概念」带来的新能力，
+ * 而它们必须能改，否则 C 阶段的区间编辑落不了地。
+ *
+ * 注意 `allDay`、`dueAt` 不在表里：`items` 用 `granularity` + `due_date` +
+ * `start_at` 表达同一组事实，留着旧字段会让「同一件事有两个真相」重新长回来。
+ */
+export const ITEM_PATCH_FIELDS = [
+  'listId',
+  'title',
+  'notes',
+  'status',
+  'important',
+  'urgent',
+  'granularity',
+  'startAt',
+  'endAt',
+  'dueDate',
+  'duePeriod',
+  'blocksTime',
+  'recurrence',
+  'completedAt',
+] as const;
+
+export type ItemPatchField = (typeof ITEM_PATCH_FIELDS)[number];
+
+export const ITEM_FIELD_COLUMNS: Record<ItemPatchField, string> = {
+  listId: 'list_id',
+  title: 'title',
+  notes: 'notes',
+  status: 'status',
+  important: 'important',
+  urgent: 'urgent',
+  granularity: 'granularity',
+  startAt: 'start_at',
+  endAt: 'end_at',
+  dueDate: 'due_date',
+  duePeriod: 'due_period',
+  blocksTime: 'blocks_time',
+  recurrence: 'recurrence',
+  completedAt: 'completed_at',
+};
+
+export function encodeItemFieldValue(field: string, value: unknown): unknown {
+  if (field === 'recurrence') {
+    return encodeRecurrenceValue(value as Recurrence | null | undefined);
+  }
+  // 无清单的条目用 '' 表示（沿用 itemFromEvent 的约定），写库时落成 NULL。
+  if (field === 'listId' && value === '') return null;
+  return encodeSqlValue(value);
+}
