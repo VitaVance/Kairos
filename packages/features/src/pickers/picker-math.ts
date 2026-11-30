@@ -16,9 +16,9 @@
  * A half-day label appends the bucket through the `task` namespace's
  * `due.withPeriod` message, exactly as `formatDue` does.
  */
-import type { DuePeriod, LocalDate } from '@todolist/core';
-import { addDays, addMonths, daysFromToday, startOfWeek } from '@todolist/core';
-import { currentLanguage, i18n } from '@todolist/ui';
+import type { DuePeriod, LocalDate } from '@kairos/core';
+import { addDays, addMonths, daysFromToday, startOfWeek } from '@kairos/core';
+import { currentLanguage, i18n } from '@kairos/ui';
 import { formatMonthName, formatMonthYear, weekdayLabels } from '../calendar/time-math';
 import { periodLabel } from '../task/due-label';
 

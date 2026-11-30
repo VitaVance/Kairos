@@ -3,7 +3,7 @@ import type {
   UpdateFetchOutcome,
   UpdateManifest,
   UpdateSource,
-} from '@todolist/features';
+} from '@kairos/features';
 import { isTauri } from '../host';
 
 /**

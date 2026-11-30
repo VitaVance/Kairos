@@ -8,8 +8,8 @@
 // Deliberate constraints keep the blast radius small:
 //
 // 1. **No new plugin.** `tauri-plugin-fs` would add a capability surface for a
-//    single copy; these two commands touch only `todolist.db` and its
-//    `todolist.db.pre-v*.bak` siblings, inside the database's own directory.
+//    single copy; these two commands touch only `kairos.db` and its
+//    `kairos.db.pre-v*.bak` siblings, inside the database's own directory.
 // 2. **No SQL access needed.** Both calls happen while the database pool is
 //    closed — the backup runs before `Database.load()`, and a restore runs
 //    after the pool is closed. A plain `std::fs::copy` of a closed SQLite file
@@ -25,9 +25,9 @@ use std::path::{Component, Path, PathBuf};
 use serde::Serialize;
 
 /// The live database filename.
-const DATABASE_FILE: &str = "todolist.db";
+const DATABASE_FILE: &str = "kairos.db";
 /// Prefix of every backup this app creates (see `backupFileName` in TS).
-const BACKUP_PREFIX: &str = "todolist.db.pre-v";
+const BACKUP_PREFIX: &str = "kairos.db.pre-v";
 
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "kebab-case")]
@@ -46,7 +46,7 @@ fn database_dir(app: &tauri::AppHandle) -> Result<PathBuf, BackupError> {
         .map_err(|_| BackupError::InvalidPath)
 }
 
-/// Accept only `<root>/todolist.db` or `<root>/todolist.db.pre-v….bak`.
+/// Accept only `<root>/kairos.db` or `<root>/kairos.db.pre-v….bak`.
 ///
 /// `starts_with` is component-wise, but a path that never leaves `root` still
 /// cannot be reached through a `..` component; reject those outright so the
@@ -77,7 +77,7 @@ fn checked_path(raw: &str, root: &Path) -> Result<PathBuf, BackupError> {
 }
 
 /// Copy one database/backup file to another. Used in both directions: backup
-/// (`todolist.db` → `.bak`) and restore (`.bak` → `todolist.db`).
+/// (`kairos.db` → `.bak`) and restore (`.bak` → `kairos.db`).
 ///
 /// Both paths are validated on every call: a Tauri command is a public IPC
 /// entry point, so the TS-side caller's intent is not trusted.

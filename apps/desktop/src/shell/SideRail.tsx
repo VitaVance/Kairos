@@ -1,5 +1,5 @@
-import type { ViewKind } from '@todolist/features';
-import { useTranslation } from '@todolist/ui';
+import type { ViewKind } from '@kairos/features';
+import { useTranslation } from '@kairos/ui';
 import { RailButton } from './RailButton';
 import { ArchiveIcon, CalendarIcon, GearIcon, GridIcon, InboxIcon, RefreshIcon, SearchIcon } from './icons';
 

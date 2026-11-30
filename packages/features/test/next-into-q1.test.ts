@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { Instant } from '@todolist/core';
+import type { Instant } from '@kairos/core';
 import { nextIntoQ1 } from '../src/quadrant/next-into-q1';
 
 /**

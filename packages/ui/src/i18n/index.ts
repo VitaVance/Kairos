@@ -39,7 +39,7 @@ export {
 } from './types';
 export type { Language } from './types';
 
-// Re-exported so feature packages depend on @todolist/ui alone; a second direct
+// Re-exported so feature packages depend on @kairos/ui alone; a second direct
 // import of react-i18next is how two copies end up disagreeing about `t`.
 export { I18nextProvider, Trans, useTranslation } from 'react-i18next';
 

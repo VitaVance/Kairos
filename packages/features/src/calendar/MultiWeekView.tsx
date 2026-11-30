@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
-import type { CalendarEntry, LocalDate } from '@todolist/core';
-import { addDays, startOfWeek } from '@todolist/core';
-import { Chip, SegmentedControl, useTranslation } from '@todolist/ui';
+import type { CalendarEntry, LocalDate } from '@kairos/core';
+import { addDays, startOfWeek } from '@kairos/core';
+import { Chip, SegmentedControl, useTranslation } from '@kairos/ui';
 import { useRangeEntries } from '../data/useCalendarEntries';
 import {
   entryTimeLabel,

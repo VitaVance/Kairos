@@ -7,7 +7,7 @@
 ## 0. 仓库结构
 
 ```text
-todolist/
+kairos/
 ├─ apps/
 │  └─ desktop/                       # 桌面应用：组合根 + 外壳 + Tauri 2 宿主
 │     ├─ src/
@@ -94,7 +94,7 @@ flowchart TB
 三条硬规则，由 `pnpm deps:check` 机械强制：
 
 1. `packages/core` 不依赖任何东西。
-2. `packages/ui` 仅展示，**不得 import `@todolist/core`**。
+2. `packages/ui` 仅展示，**不得 import `@kairos/core`**。
 3. `packages/features` 不得 import adapters 或 `apps/*`。
 
 ## 2. 端口契约
@@ -152,7 +152,7 @@ export function duePrecisionOf(t): 'none' | 'day' | 'period' | 'time' {
 | 命令               | 作用                                                                 |
 | ------------------ | -------------------------------------------------------------------- |
 | `pnpm install`     | 安装整个 workspace 的依赖                                            |
-| `pnpm dev`         | Vite 浏览器开发（`@todolist/desktop`），不涉及 Rust                   |
+| `pnpm dev`         | Vite 浏览器开发（`@kairos/desktop`），不涉及 Rust                   |
 | `pnpm build`       | 递归构建；桌面包执行 `tsc --noEmit && vite build`                     |
 | `pnpm test`        | 递归跑 Vitest                                                        |
 | `pnpm typecheck`   | 递归执行 `tsc --noEmit`                                              |

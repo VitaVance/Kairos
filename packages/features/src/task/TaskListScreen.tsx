@@ -1,5 +1,5 @@
 import { useCallback, useId, useMemo } from 'react';
-import type { Instant, LocalDate, Task, TaskId, TaskList } from '@todolist/core';
+import type { Instant, LocalDate, Task, TaskId, TaskList } from '@kairos/core';
 import {
   addDays,
   compareTasks,
@@ -7,8 +7,8 @@ import {
   isOverdue,
   listDisplayName,
   startOfWeek,
-} from '@todolist/core';
-import { EmptyState, useTranslation } from '@todolist/ui';
+} from '@kairos/core';
+import { EmptyState, useTranslation } from '@kairos/ui';
 import { useNowInstant } from '../shared/useNow';
 import { QuickAdd } from './QuickAdd';
 import { TaskListRow } from './TaskListRow';

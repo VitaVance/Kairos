@@ -12,7 +12,7 @@ export const SUPPORTED_LANGUAGES = ['en', 'zh-CN'] as const;
 export type Language = (typeof SUPPORTED_LANGUAGES)[number];
 
 /** Stable key shared with any future native prefs bridge. */
-export const LANGUAGE_STORAGE_KEY = 'todolist.language';
+export const LANGUAGE_STORAGE_KEY = 'kairos.language';
 
 function isLanguage(value: unknown): value is Language {
   return typeof value === 'string' && (SUPPORTED_LANGUAGES as readonly string[]).includes(value);

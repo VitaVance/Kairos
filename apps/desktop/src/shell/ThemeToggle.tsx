@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { IconButton, Popover, useTranslation } from '@todolist/ui';
+import { IconButton, Popover, useTranslation } from '@kairos/ui';
 import { useAppearance, watchSystemTheme } from './theme';
 import type { Palette, ThemeMode } from './theme';
 

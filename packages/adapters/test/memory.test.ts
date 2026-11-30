@@ -1,11 +1,11 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import type { EventId, Instant, ListId, LocalDate, TaskId } from '@todolist/core';
+import type { EventId, Instant, ListId, LocalDate, TaskId } from '@kairos/core';
 import {
   EntityNotFoundError,
   InvalidEntityError,
   MemoryUnitOfWork,
 } from '../src/index.js';
-import type { IdGenerator } from '@todolist/core';
+import type { IdGenerator } from '@kairos/core';
 
 const T0 = '2026-09-06T08:00:00.000Z' as Instant;
 const T1 = '2026-09-06T09:30:00.000Z' as Instant;

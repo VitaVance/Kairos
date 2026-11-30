@@ -13,8 +13,8 @@ import type {
   ListId,
   Task,
   UnitOfWork,
-} from '@todolist/core';
-import { duePrecisionOf, instantAtLocal, startOfDay } from '@todolist/core';
+} from '@kairos/core';
+import { duePrecisionOf, instantAtLocal, startOfDay } from '@kairos/core';
 
 /**
  * Storage half of half-day precision (schema v3), exercised against a real
@@ -283,7 +283,7 @@ describe('schedule() contract — memory and SQLite', () => {
       // Imported lazily inside the test so this file stays about storage; the
       // service is the thing under contract.
       it('writes the four precisions with the documented invariants', async () => {
-        const { TaskService } = await import('@todolist/core');
+        const { TaskService } = await import('@kairos/core');
         const uow = await make();
         const list = await uow.lists.create({ name: '工作', color: '#5b8def' }, NOW);
         const service = new TaskService({
@@ -353,7 +353,7 @@ describe('schedule() contract — memory and SQLite', () => {
       });
 
       it('persists every period value', async () => {
-        const { TaskService } = await import('@todolist/core');
+        const { TaskService } = await import('@kairos/core');
         const uow = await make();
         const list = await uow.lists.create({ name: '工作', color: '#5b8def' }, NOW);
         const service = new TaskService({
@@ -378,7 +378,7 @@ describe('schedule() contract — memory and SQLite', () => {
         // Completing detaches the next occurrence as a new row; only the date
         // moves, so the bucket rides along — "every Monday morning" stays a
         // morning when completed.
-        const { TaskService } = await import('@todolist/core');
+        const { TaskService } = await import('@kairos/core');
         const uow = await make();
         const list = await uow.lists.create({ name: '工作', color: '#5b8def' }, NOW);
         const service = new TaskService({

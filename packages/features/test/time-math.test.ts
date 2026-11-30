@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { CalendarEntry, Instant, LocalDate } from '@todolist/core';
-import { initI18n } from '@todolist/ui';
+import type { CalendarEntry, Instant, LocalDate } from '@kairos/core';
+import { initI18n } from '@kairos/ui';
 import {
   MINUTES_PER_DAY,
   SNAP_MINUTES,

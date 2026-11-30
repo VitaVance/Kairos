@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import type { DuePeriod, Instant, LocalDate, Quadrant, Recurrence, Task, TaskList, TaskSchedule, Weekday } from '@todolist/core';
-import { duePrecisionOf, quadrantOf, todayLocal } from '@todolist/core';
+import type { DuePeriod, Instant, LocalDate, Quadrant, Recurrence, Task, TaskList, TaskSchedule, Weekday } from '@kairos/core';
+import { duePrecisionOf, quadrantOf, todayLocal } from '@kairos/core';
 import {
   Button,
   Checkbox,
@@ -10,8 +10,8 @@ import {
   i18n,
   isSubmitEnter,
   useTranslation,
-} from '@todolist/ui';
-import type { QuadrantKey } from '@todolist/ui';
+} from '@kairos/ui';
+import type { QuadrantKey } from '@kairos/ui';
 import { useTasks } from '../data/useTasks';
 import { useNowInstant } from '../shared/useNow';
 import { listLabel } from '../lists/list-label';

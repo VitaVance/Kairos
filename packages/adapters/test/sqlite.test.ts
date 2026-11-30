@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import type { Task, TaskId } from '@todolist/core';
+import type { Task, TaskId } from '@kairos/core';
 import {
   EntityNotFoundError,
   RecordingSqlDriver,
@@ -10,7 +10,7 @@ import {
   migrations,
   taskToRow,
 } from '../src/index.js';
-import type { IdGenerator } from '@todolist/core';
+import type { IdGenerator } from '@kairos/core';
 
 const T0 = '2026-09-06T08:00:00.000Z';
 const T1 = '2026-09-06T10:00:00.000Z';

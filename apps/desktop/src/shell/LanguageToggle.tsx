@@ -1,6 +1,6 @@
 import { useCallback, useEffect } from 'react';
-import { LANGUAGE_OPTIONS, detectLanguage, setLanguage, useTranslation } from '@todolist/ui';
-import type { Language } from '@todolist/ui';
+import { LANGUAGE_OPTIONS, detectLanguage, setLanguage, useTranslation } from '@kairos/ui';
+import type { Language } from '@kairos/ui';
 import { isTauri } from '../host';
 
 /**

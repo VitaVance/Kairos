@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import type { Instant, LocalDate } from '@todolist/core';
-import { initI18n, setLanguage } from '@todolist/ui';
+import type { Instant, LocalDate } from '@kairos/core';
+import { initI18n, setLanguage } from '@kairos/ui';
 import type { ReminderItem } from '../src/reminders/ReminderScheduler.js';
 import { reminderKey } from '../src/reminders/ReminderScheduler.js';
 import {

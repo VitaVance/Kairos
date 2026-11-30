@@ -46,7 +46,7 @@
  * `tauri-plugin-updater` itself, never parsed in the UI.
  */
 
-import { isUpdateAvailable } from '@todolist/core';
+import { isUpdateAvailable } from '@kairos/core';
 
 /** Where the manifest lives. Exactly one mode per check. */
 export type UpdateSource =

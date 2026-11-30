@@ -1,4 +1,4 @@
-import { SYSTEM_INBOX_KEY, itemFromEvent, itemFromTask } from '@todolist/core';
+import { SYSTEM_INBOX_KEY, itemFromEvent, itemFromTask } from '@kairos/core';
 import type {
   Clock,
   IdGenerator,
@@ -8,7 +8,7 @@ import type {
   NewTask,
   Task,
   UnitOfWork,
-} from '@todolist/core';
+} from '@kairos/core';
 import { SEED_CORPORA, seedLanguage } from './seed-corpora.js';
 import type { DemoCorpus, SeedLanguage } from './seed-corpora.js';
 

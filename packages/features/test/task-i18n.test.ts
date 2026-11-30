@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import type { LocalDate } from '@todolist/core';
-import { initI18n } from '@todolist/ui';
+import type { LocalDate } from '@kairos/core';
+import { initI18n } from '@kairos/ui';
 import en from '../../ui/src/i18n/locales/en/task.json';
 import zh from '../../ui/src/i18n/locales/zh-CN/task.json';
 import { formatDue } from '../src/task/due-label';

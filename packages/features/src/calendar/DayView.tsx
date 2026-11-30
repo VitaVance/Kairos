@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { MouseEvent, PointerEvent as ReactPointerEvent } from 'react';
-import type { CalendarEntry, LocalDate } from '@todolist/core';
-import { Chip, EmptyState, useTranslation } from '@todolist/ui';
+import type { CalendarEntry, LocalDate } from '@kairos/core';
+import { Chip, EmptyState, useTranslation } from '@kairos/ui';
 import { useDayEntries } from '../data/useCalendarEntries';
 import { useNowMinutes } from '../shared/useNow';
 import {

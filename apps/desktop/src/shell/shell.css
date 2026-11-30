@@ -2,7 +2,7 @@
 
 /* ============================================================================
    Shell extras — error card + theme toggle.
-   Consumes @todolist/ui tokens only (var(--tl-*)); dark mode comes for free
+   Consumes @kairos/ui tokens only (var(--tl-*)); dark mode comes for free
    from tokens.css' [data-theme="dark"] block.
    ========================================================================== */
 

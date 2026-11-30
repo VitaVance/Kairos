@@ -1,5 +1,5 @@
-import type { Clock, UnitOfWork } from '@todolist/core';
-import type { IdGenerator } from '@todolist/core';
+import type { Clock, UnitOfWork } from '@kairos/core';
+import type { IdGenerator } from '@kairos/core';
 import type { SqlDriver } from '../sql-driver.js';
 import { SystemClock } from '../system/SystemClock.js';
 import {
@@ -19,7 +19,7 @@ import {
  * composition root can decide when/where schema work happens.
  *
  * ```ts
- * const driver = wrapTauriSql(await Database.load('sqlite:todolist.db'));
+ * const driver = wrapTauriSql(await Database.load('sqlite:kairos.db'));
  * await migrate(driver);
  * const uow = new SqliteUnitOfWork(driver, ids);
  * ```

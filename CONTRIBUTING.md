@@ -26,8 +26,8 @@ pnpm tauri dev
 单包调试：
 
 ```bash
-pnpm --filter @todolist/core test
-pnpm --filter @todolist/core typecheck
+pnpm --filter @kairos/core test
+pnpm --filter @kairos/core typecheck
 ```
 
 ## 提交 PR 前的门槛
@@ -51,7 +51,7 @@ pnpm deps:check     # dependency-cruiser 分层边界检查
 | --- | --- | --- |
 | `packages/core` | **不导入任何东西** | 领域模型、端口、用例。没有 React、没有存储、没有 Tauri、没有网络。它只声明端口，其余各方实现或消费这些端口。 |
 | `packages/ui` | **只做展示** | 组件只接收普通 props 并渲染，不承载业务逻辑，不依赖 `core` / `features` / `adapters` / 外壳。 |
-| `packages/features` | **不得导入 adapters** | 屏幕层只依赖 `@todolist/core`（类型与用例）与 `@todolist/ui`（组件）；绝不直接碰存储适配器或 `apps/*` 外壳。这才让同一套屏幕能跑在桌面与移动端。 |
+| `packages/features` | **不得导入 adapters** | 屏幕层只依赖 `@kairos/core`（类型与用例）与 `@kairos/ui`（组件）；绝不直接碰存储适配器或 `apps/*` 外壳。这才让同一套屏幕能跑在桌面与移动端。 |
 
 另外 `packages/adapters` 不得导入 `ui` / `features` / 外壳，且整个仓库禁止循环依赖。
 

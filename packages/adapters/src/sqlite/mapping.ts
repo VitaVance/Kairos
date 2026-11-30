@@ -10,7 +10,7 @@ import type {
   TaskId,
   TaskList,
   TaskStatus,
-} from '@todolist/core';
+} from '@kairos/core';
 import { RowDecodeError } from '../errors.js';
 import { decodeRecurrenceValue, encodeRecurrenceValue } from '../recurrence-codec.js';
 

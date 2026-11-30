@@ -1,4 +1,4 @@
-import type { SqlDriver } from '@todolist/adapters';
+import type { SqlDriver } from '@kairos/adapters';
 
 /**
  * Database backup, restore and post-migration integrity checks (ADR 0008 §3).
@@ -9,7 +9,7 @@ import type { SqlDriver } from '@todolist/adapters';
  * net. It is deliberately independent of the migration itself so it can ship,
  * be reviewed and be tested before the destructive change.
  *
- * Layering: this lives in the *host app*, not in `@todolist/adapters`, because
+ * Layering: this lives in the *host app*, not in `@kairos/adapters`, because
  * it touches the filesystem. Adapters only speak the abstract `SqlDriver` port
  * and stay host-agnostic.
  *
@@ -114,13 +114,13 @@ export function timestampForFileName(date: Date): string {
   return date.toISOString().replaceAll(':', '-');
 }
 
-/** `todolist.db` + v6 + t → `todolist.db.pre-v6-{stamp}.bak`. */
+/** `kairos.db` + v6 + t → `kairos.db.pre-v6-{stamp}.bak`. */
 export function backupFileName(dbPath: string, targetVersion: number, date: Date): string {
   return `${dbPath}.pre-v${targetVersion}-${timestampForFileName(date)}.bak`;
 }
 
 /**
- * Copy the database next to itself as `todolist.db.pre-v{N}-{ISO}.bak`, and
+ * Copy the database next to itself as `kairos.db.pre-v{N}-{ISO}.bak`, and
  * return that path.
  *
  * Never overwrites an existing backup: when the chosen name is already taken

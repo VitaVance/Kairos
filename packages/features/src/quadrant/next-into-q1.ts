@@ -1,4 +1,4 @@
-import type { Instant, Task } from '@todolist/core';
+import type { Instant, Task } from '@kairos/core';
 
 /**
  * 今天接下来最近的一次「某件事将因过期而变紧急」。

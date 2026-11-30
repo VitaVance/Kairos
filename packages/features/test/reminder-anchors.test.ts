@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { Instant, ListId, LocalDate, Task, TaskId } from '@todolist/core';
-import { endOfDay, instantAtLocal, localDateOf, startOfDay } from '@todolist/core';
+import type { Instant, ListId, LocalDate, Task, TaskId } from '@kairos/core';
+import { endOfDay, instantAtLocal, localDateOf, startOfDay } from '@kairos/core';
 import type { ReminderItem } from '../src/reminders/ReminderScheduler.js';
 import {
   ReminderState,

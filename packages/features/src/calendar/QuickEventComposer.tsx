@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { KeyboardEvent as ReactKeyboardEvent } from 'react';
-import type { LocalDate, Quadrant } from '@todolist/core';
-import { addDays, instantAtLocal, startOfWeek, todayLocal } from '@todolist/core';
+import type { LocalDate, Quadrant } from '@kairos/core';
+import { addDays, instantAtLocal, startOfWeek, todayLocal } from '@kairos/core';
 import {
   Button,
   CalendarIcon,
@@ -10,8 +10,8 @@ import {
   SegmentedControl,
   isSubmitEnter,
   useTranslation,
-} from '@todolist/ui';
-import type { QuadrantKey } from '@todolist/ui';
+} from '@kairos/ui';
+import type { QuadrantKey } from '@kairos/ui';
 import { useAppServices } from '../services';
 import { buildMonthGrid } from './year-math';
 import {

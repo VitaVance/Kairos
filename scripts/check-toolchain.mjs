@@ -246,7 +246,7 @@ const releaseDir = resolve(REPO_ROOT, 'apps/desktop/src-tauri/target/release');
 const sep = IS_WINDOWS ? '\\' : '/';
 console.log(`  MSI : ${[releaseDir, 'bundle', 'msi'].join(sep)}${sep}*.msi`);
 console.log(`  NSIS: ${[releaseDir, 'bundle', 'nsis'].join(sep)}${sep}*-setup.exe`);
-console.log(c.dim(`  exe : ${[releaseDir, 'todolist.exe'].join(sep)}  (portable, no installer)`));
+console.log(c.dim(`  exe : ${[releaseDir, 'kairos.exe'].join(sep)}  (portable, no installer)`));
 
 // ── summary ─────────────────────────────────────────────────────────────────
 const failed = results.filter((r) => !r.ok && r.required);

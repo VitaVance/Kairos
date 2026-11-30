@@ -1,4 +1,4 @@
-import type { Recurrence, TaskPatch } from '@todolist/core';
+import type { Recurrence, TaskPatch } from '@kairos/core';
 import { encodeRecurrenceValue } from './recurrence-codec.js';
 
 /**

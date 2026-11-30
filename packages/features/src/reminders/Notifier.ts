@@ -1,5 +1,5 @@
-import { i18n, currentLanguage } from '@todolist/ui';
-import type { Language } from '@todolist/ui';
+import { i18n, currentLanguage } from '@kairos/ui';
+import type { Language } from '@kairos/ui';
 import type { ReminderItem } from './ReminderScheduler.js';
 import { reminderKey } from './ReminderScheduler.js';
 

@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 import type { MouseEvent as ReactMouseEvent } from 'react';
-import type { Instant, LocalDate, Task, TaskId } from '@todolist/core';
-import { isOverdue } from '@todolist/core';
-import { Checkbox, useTranslation } from '@todolist/ui';
+import type { Instant, LocalDate, Task, TaskId } from '@kairos/core';
+import { isOverdue } from '@kairos/core';
+import { Checkbox, useTranslation } from '@kairos/ui';
 import { ladderLabel } from './time-ladder';
 import { TimeLadder } from './TimeLadder';
 import type { ClickNode } from './row-click';

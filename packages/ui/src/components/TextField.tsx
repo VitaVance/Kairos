@@ -106,6 +106,6 @@ export function TextField({
 
 // Re-exported from this module (rather than requiring an explicit line in
 // `src/index.tsx`, which star-exports this file) so feature screens can import
-// the shared IME predicate from `@todolist/ui` — the only package-boundary
+// the shared IME predicate from `@kairos/ui` — the only package-boundary
 // import path the features package uses.
 export { isImeComposing, isSubmitEnter } from './ime';

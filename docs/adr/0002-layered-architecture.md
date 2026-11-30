@@ -39,7 +39,7 @@ packages/ui         （无状态组件 + 设计令牌）   packages/adapters（�
 
 ## 后果
 
-- 换存储只改 `apps/desktop/src/App.tsx` 的注入；换外壳（如 React Native）可复用 `@todolist/core` 与组合根思路。
+- 换存储只改 `apps/desktop/src/App.tsx` 的注入；换外壳（如 React Native）可复用 `@kairos/core` 与组合根思路。
 - 用例测试不碰 IO、不依赖真实时间：`Clock` 与 `IdGenerator` 注入，`packages/core/test/core.test.ts` 里用固定 `now` 与自增 id 断言。
 - 分层由机器强制：`.dependency-cruiser.cjs` 定义 `core-is-pure`、`ui-is-presentational`、`features-no-adapters`、`adapters-no-ui`、`no-circular` 五条规则，`pnpm deps:check` 在本地与 CI（`.github/workflows/ci.yml`）中执行，违规导入直接失败。
 - 代价：多了一层间接（端口 + 适配器），小功能的脚手架略多。

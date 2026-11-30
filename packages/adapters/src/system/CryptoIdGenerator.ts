@@ -1,4 +1,4 @@
-import type { EventId, IdGenerator, ListId, TaskId } from '@todolist/core';
+import type { EventId, IdGenerator, ListId, TaskId } from '@kairos/core';
 
 /**
  * Production id source.

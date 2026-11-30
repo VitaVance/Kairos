@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { KeyboardEvent as ReactKeyboardEvent } from 'react';
-import { handleTextFieldKeyDown, isImeComposing, isSubmitEnter } from '@todolist/ui';
+import { handleTextFieldKeyDown, isImeComposing, isSubmitEnter } from '@kairos/ui';
 
 /**
  * Fake keydown sources, shaped like a native KeyboardEvent. `nativeEvent` lets

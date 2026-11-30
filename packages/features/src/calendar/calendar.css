@@ -404,7 +404,7 @@
 }
 
 /* ---------------- Branded native select ----------------
-   The branded skin lives in `@todolist/ui` as `.tl-select` (appearance:
+   The branded skin lives in `@kairos/ui` as `.tl-select` (appearance:
    base-select + ::picker(select)), so every select in the app renders
    identically. The calendar only layers its own `.cal-input` sizing on top by
    writing `class="cal-input cal-select tl-select"` in EventEditor.

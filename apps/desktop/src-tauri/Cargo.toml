@@ -1,5 +1,5 @@
 [package]
-name = "todolist-desktop"
+name = "kairos-desktop"
 version = "0.3.0"
 description = "Local-first todo list and calendar"
 authors = ["you"]
@@ -7,7 +7,7 @@ edition = "2021"
 rust-version = "1.77"
 
 [lib]
-name = "todolist_desktop_lib"
+name = "kairos_desktop_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]

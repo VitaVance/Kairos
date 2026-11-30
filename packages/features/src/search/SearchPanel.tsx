@@ -4,8 +4,8 @@ import type {
   ReactNode,
 } from 'react';
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
-import type { LocalDate, Task, TaskId } from '@todolist/core';
-import { daysFromToday, todayLocal } from '@todolist/core';
+import type { LocalDate, Task, TaskId } from '@kairos/core';
+import { daysFromToday, todayLocal } from '@kairos/core';
 import {
   Checkbox,
   EmptyState,
@@ -14,13 +14,13 @@ import {
   TextField,
   isImeComposing,
   useTranslation,
-} from '@todolist/ui';
+} from '@kairos/ui';
 import { useLists } from '../services';
 import { useTasks } from '../data/useTasks';
 import { listLabel } from '../lists/list-label';
 import { escapeStack } from '../shortcuts/useShortcuts';
 import { applyFilters, highlightRanges, sortByRelevance } from './search';
-import { currentLanguage } from '@todolist/ui';
+import { currentLanguage } from '@kairos/ui';
 import './search.css';
 
 export interface SearchPanelProps {

@@ -1,8 +1,8 @@
 import { useMemo, useRef, useState } from 'react';
 import type { MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent } from 'react';
-import type { CalendarEntry, Instant, LocalDate } from '@todolist/core';
-import { startOfWeek, addDays, startOfDay } from '@todolist/core';
-import { Chip, useTranslation } from '@todolist/ui';
+import type { CalendarEntry, Instant, LocalDate } from '@kairos/core';
+import { startOfWeek, addDays, startOfDay } from '@kairos/core';
+import { Chip, useTranslation } from '@kairos/ui';
 import { useRangeEntries } from '../data/useCalendarEntries';
 import {
   MINUTES_PER_DAY,

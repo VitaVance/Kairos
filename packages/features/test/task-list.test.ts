@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import type { Instant, LocalDate, Task, TaskId } from '@todolist/core';
-import { localDateOf } from '@todolist/core';
-import { initI18n } from '@todolist/ui';
+import type { Instant, LocalDate, Task, TaskId } from '@kairos/core';
+import { localDateOf } from '@kairos/core';
+import { initI18n } from '@kairos/ui';
 import { dueGroupOf, flatListTasks, groupTasksByDue } from '../src/task/TaskListScreen';
 
 const EN = 'en';

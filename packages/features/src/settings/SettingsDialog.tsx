@@ -5,8 +5,8 @@ import {
   detectLanguage,
   setLanguage,
   useTranslation,
-} from '@todolist/ui';
-import type { Language } from '@todolist/ui';
+} from '@kairos/ui';
+import type { Language } from '@kairos/ui';
 import { DEFAULT_SHORTCUT_BINDINGS } from '../shortcuts/ShortcutHelp';
 import { formatBinding } from '../shortcuts/useShortcuts';
 import './settings.css';

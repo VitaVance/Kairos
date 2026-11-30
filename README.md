@@ -122,7 +122,7 @@ Install and launch from the Start menu.
 ## Where your data lives
 
 ```
-C:\Users\<you>\AppData\Roaming\app.todolist.local\todolist.db
+C:\Users\<you>\AppData\Roaming\app.kairos.local\kairos.db
 ```
 
 One SQLite file. **Copy it and you have a complete backup; delete it and you have wiped everything.** Moving to a new machine means putting that file in the same place — no login of any kind.

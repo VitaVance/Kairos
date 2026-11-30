@@ -301,4 +301,4 @@ SPEC §9「用『清单』不用『列表』」。「列表」在 09 的说明�
 
 ---
 
-*本评审只读，未改动任何片段。所有「实测」数字来自 CDP 打开 `file:///E:/codes/todolist/design/v2/*.html` 后读取的渲染文本与 `getComputedStyle().color`。*
+*本评审只读，未改动任何片段。所有「实测」数字来自 CDP 打开 `file:///E:/codes/kairos/design/v2/*.html` 后读取的渲染文本与 `getComputedStyle().color`。*

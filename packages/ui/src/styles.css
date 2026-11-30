@@ -1,5 +1,5 @@
 /* ============================================================================
-   @todolist/ui — component styles
+   @kairos/ui — component styles
    Every color comes from a token. Modern CSS used deliberately:
    - container queries for chips (width-adaptive, not viewport-adaptive)
    - :has() for parent-state styling

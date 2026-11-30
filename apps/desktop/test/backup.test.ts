@@ -28,7 +28,7 @@ function fakeFileSystem(initial: Record<string, string> = {}) {
   };
 }
 
-const DB = 'C:/Users/test/AppData/Roaming/app.todolist.local/todolist.db';
+const DB = 'C:/Users/test/AppData/Roaming/app.kairos.local/kairos.db';
 const AT = new Date('2026-11-30T09:33:12.456Z');
 
 describe('timestampForFileName', () => {

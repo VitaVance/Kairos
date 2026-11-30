@@ -25,8 +25,8 @@
 **这个密钥已经在本机生成好了**：
 
 ```
-C:\Users\EDY\.tauri\todolist.key       ← 私钥（绝不可提交、绝不可泄露）
-C:\Users\EDY\.tauri\todolist.key.pub   ← 公钥（已经写进 tauri.conf.json）
+C:\Users\EDY\.tauri\kairos.key       ← 私钥（绝不可提交、绝不可泄露）
+C:\Users\EDY\.tauri\kairos.key.pub   ← 公钥（已经写进 tauri.conf.json）
 ```
 
 > ⚠️ **备份这个私钥。** 丢了的后果：已经装了旧版的用户**永远收不到更新**，
@@ -38,7 +38,7 @@ C:\Users\EDY\.tauri\todolist.key.pub   ← 公钥（已经写进 tauri.conf.json
 1. 打开 https://github.com/VitaVance/Kairos/settings/secrets/actions
 2. 点 **New repository secret**
 3. Name 填 `TAURI_SIGNING_PRIVATE_KEY`
-4. Secret 填**文件的完整内容**（用记事本打开 `todolist.key` 全选复制）
+4. Secret 填**文件的完整内容**（用记事本打开 `kairos.key` 全选复制）
 
 5. 再点 **New repository secret** 加第二个：
    - Name：`TAURI_SIGNING_PRIVATE_KEY_PASSWORD`
@@ -49,7 +49,7 @@ C:\Users\EDY\.tauri\todolist.key.pub   ← 公钥（已经写进 tauri.conf.json
 ### 命令行配置（等价，更快）
 
 ```bash
-gh secret set TAURI_SIGNING_PRIVATE_KEY -R VitaVance/Kairos < ~/.tauri/todolist.key
+gh secret set TAURI_SIGNING_PRIVATE_KEY -R VitaVance/Kairos < ~/.tauri/kairos.key
 gh secret set TAURI_SIGNING_PRIVATE_KEY_PASSWORD -R VitaVance/Kairos --body ""
 ```
 
@@ -172,7 +172,7 @@ workflow 的 `Re-sign updater artifacts` 这一步就是干这个的，别删。
 [ ] Actions 里 verify 和 publish 都是绿的
 [ ] Releases 里能看到 draft，两个安装包都在
 [ ] 下载 .exe 装上，能启动
-[ ] 数据目录 C:\Users\<你>\AppData\Roaming\app.todolist.local\todolist.db 生成了
+[ ] 数据目录 C:\Users\<你>\AppData\Roaming\app.kairos.local\kairos.db 生成了
 [ ] 点「发布」让 draft 变成 latest
 [ ] curl https://github.com/VitaVance/Kairos/releases/latest/download/latest.json 返回 200
 ```
@@ -196,7 +196,7 @@ workflow 的 `Re-sign updater artifacts` 这一步就是干这个的，别删。
 ## 6. 本地构建（不走 CI）
 
 ```bash
-export TAURI_SIGNING_PRIVATE_KEY="$(cat ~/.tauri/todolist.key)"
+export TAURI_SIGNING_PRIVATE_KEY="$(cat ~/.tauri/kairos.key)"
 export TAURI_SIGNING_PRIVATE_KEY_PASSWORD=""
 pnpm desktop:build:nsis
 ```

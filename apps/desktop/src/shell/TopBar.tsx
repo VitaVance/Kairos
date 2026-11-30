@@ -1,9 +1,9 @@
 import { useCallback } from 'react';
-import type { LocalDate } from '@todolist/core';
-import { addDays, addMonths } from '@todolist/core';
-import type { ViewKind } from '@todolist/features';
+import type { LocalDate } from '@kairos/core';
+import { addDays, addMonths } from '@kairos/core';
+import type { ViewKind } from '@kairos/features';
 import type { ReactNode } from 'react';
-import { useTranslation } from '@todolist/ui';
+import { useTranslation } from '@kairos/ui';
 import { ChevronLeftIcon, ChevronRightIcon, PlusIcon } from './icons';
 
 export interface TopBarProps {

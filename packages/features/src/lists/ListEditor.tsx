@@ -1,9 +1,9 @@
 import { useState } from 'react';
-import { Button, TextField, useTranslation } from '@todolist/ui';
+import { Button, TextField, useTranslation } from '@kairos/ui';
 
 /**
  * The 8 curated list hues, mirrored from `--tl-hue-1-base … --tl-hue-8-base`
- * in @todolist/ui tokens. Stored as plain hex so the domain's `TaskList.color`
+ * in @kairos/ui tokens. Stored as plain hex so the domain's `TaskList.color`
  * remains a portable value (the palette renders the same outside CSS vars).
  */
 export const LIST_HUE_HEX = [

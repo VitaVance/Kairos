@@ -10,9 +10,9 @@ import type {
   TaskId,
   TaskList,
   TaskStatus,
-} from '@todolist/core';
-import { isValidRecurrence } from '@todolist/core';
-import { i18n } from '@todolist/ui';
+} from '@kairos/core';
+import { isValidRecurrence } from '@kairos/core';
+import { i18n } from '@kairos/ui';
 
 /**
  * User-facing validation text. This module is pure (no React), so it reads the
@@ -32,7 +32,7 @@ function t() {
  * exact database rows.
  */
 
-export const BACKUP_FORMAT = 'todolist-backup';
+export const BACKUP_FORMAT = 'kairos-backup';
 /**
  * v2 adds `task.recurrence` (nullable); v3 adds `task.duePeriod` (nullable).
  * The parser still accepts v1/v2 files: a missing field reads as "does not

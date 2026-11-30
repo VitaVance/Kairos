@@ -1,4 +1,4 @@
-import type { Clock, Instant } from '@todolist/core';
+import type { Clock, Instant } from '@kairos/core';
 
 /**
  * Wall-clock `Clock` for production. Returns a UTC ISO-8601 instant, which is

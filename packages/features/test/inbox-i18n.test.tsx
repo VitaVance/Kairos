@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
-import type { Instant, ListId, TaskList } from '@todolist/core';
-import { i18n, initI18n } from '@todolist/ui';
+import type { Instant, ListId, TaskList } from '@kairos/core';
+import { i18n, initI18n } from '@kairos/ui';
 import { ListSidebar, listDisplayName } from '../src/lists/ListSidebar';
 
 // Rendering to static markup keeps this a true component test without needing

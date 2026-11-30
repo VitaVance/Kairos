@@ -1,6 +1,6 @@
 // NOTE: `#![windows_subsystem = "windows"]` deliberately does NOT live here.
 // This is a *library* crate; crate-level attributes on it do not reach the PE
-// header of `todolist.exe`. It lives in `src/main.rs`, the real binary root —
+// header of `kairos.exe`. It lives in `src/main.rs`, the real binary root —
 // putting it only here is what shipped a CONSOLE-subsystem exe whose window
 // closing killed the whole app.
 

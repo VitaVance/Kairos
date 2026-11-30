@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { Instant, ListId, Task, TaskId } from '@todolist/core';
-import { i18n, initI18n } from '@todolist/ui';
+import type { Instant, ListId, Task, TaskId } from '@kairos/core';
+import { i18n, initI18n } from '@kairos/ui';
 import { describeListDeletionBlock, isRealListMove } from '../src/lists/ListSidebar';
 
 // The catalog keys are asserted through the real runtime, so a missing `lists`

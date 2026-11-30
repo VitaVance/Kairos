@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { Instant, LocalDate, Recurrence, Task, TaskId, ToggleDoneResult } from '@todolist/core';
-import { todayLocal } from '@todolist/core';
-import { useTranslation } from '@todolist/ui';
+import type { Instant, LocalDate, Recurrence, Task, TaskId, ToggleDoneResult } from '@kairos/core';
+import { todayLocal } from '@kairos/core';
+import { useTranslation } from '@kairos/ui';
 import { useAsync } from './useAsync';
 import { useAppServices, useBumpRevision, useRevision } from '../services';
 import { formatDueDate } from '../task/due-label';

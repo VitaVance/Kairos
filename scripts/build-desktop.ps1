@@ -53,9 +53,9 @@ if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 # reads like a broken build even though the artifacts are on disk.
 #
 # Prefer an explicit env var (CI), else use the default key location that
-# `npx tauri signer generate -w $HOME\.tauri\todolist.key` writes to.
+# `npx tauri signer generate -w $HOME\.tauri\kairos.key` writes to.
 if (-not $env:TAURI_SIGNING_PRIVATE_KEY) {
-    $defaultKey = Join-Path $HOME '.tauri\todolist.key'
+    $defaultKey = Join-Path $HOME '.tauri\kairos.key'
     if (Test-Path $defaultKey) {
         $env:TAURI_SIGNING_PRIVATE_KEY = Get-Content -Raw $defaultKey
         if (-not $env:TAURI_SIGNING_PRIVATE_KEY_PASSWORD) {
@@ -67,7 +67,7 @@ if (-not $env:TAURI_SIGNING_PRIVATE_KEY) {
         Write-Host ''
         Write-Error @'
 No updater signing key found.
-Generate one once:  npx tauri signer generate -w $HOME\.tauri\todolist.key
+Generate one once:  npx tauri signer generate -w $HOME\.tauri\kairos.key
 Then put its PUBLIC key in tauri.conf.json -> plugins.updater.pubkey.
 (Set TAURI_SIGNING_PRIVATE_KEY to use a different key.)
 '@
@@ -106,7 +106,7 @@ foreach ($f in $artifacts) {
     Write-Host ("  {0,8} MB  {1}" -f $sizeMb, $f.FullName)
 }
 
-$portable = Join-Path $Root 'apps\desktop\src-tauri\target\release\todolist.exe'
+$portable = Join-Path $Root 'apps\desktop\src-tauri\target\release\kairos.exe'
 Write-Host ''
 Write-Host "==> portable exe (no installer): $portable"
 Write-Host 'DONE'

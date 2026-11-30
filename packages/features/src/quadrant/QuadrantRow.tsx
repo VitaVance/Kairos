@@ -1,12 +1,12 @@
 import type { KeyboardEvent as ReactKeyboardEvent, MouseEvent as ReactMouseEvent } from 'react';
-import type { Task, TaskList } from '@todolist/core';
-import { daysFromToday, isOverdue, quadrantOf, todayLocal, urgencyOf } from '@todolist/core';
+import type { Task, TaskList } from '@kairos/core';
+import { daysFromToday, isOverdue, quadrantOf, todayLocal, urgencyOf } from '@kairos/core';
 import { urgencyBadge } from './urgency-badge';
 import type { UrgencyBadge } from './urgency-badge';
-import { Checkbox, useTranslation } from '@todolist/ui';
-import type { QuadrantKey } from '@todolist/ui';
-import type { Instant, LocalDate, TaskId } from '@todolist/core';
-import { listDisplayName } from '@todolist/core';
+import { Checkbox, useTranslation } from '@kairos/ui';
+import type { QuadrantKey } from '@kairos/ui';
+import type { Instant, LocalDate, TaskId } from '@kairos/core';
+import { listDisplayName } from '@kairos/core';
 import { ladderLabel } from '../task/time-ladder';
 import { TimeLadder } from '../task/TimeLadder';
 import { shouldActivateRow } from '../task/row-click';
@@ -18,7 +18,7 @@ import type { ClickNode } from '../task/row-click';
  * `getData` is blocked, so this is what the drop targets key their highlight
  * off. `text/plain` is still set for the actual id.
  */
-export const QUADRANT_DRAG_MIME = 'application/x-todolist-task';
+export const QUADRANT_DRAG_MIME = 'application/x-kairos-task';
 
 /**
  * Arrow keys mirror the visual 2×2 layout (Q1 Q2 / Q3 Q4). Edges simply have

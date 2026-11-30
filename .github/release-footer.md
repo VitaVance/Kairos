@@ -16,7 +16,7 @@
 ## 数据位置
 
 ```
-%APPDATA%\app.todolist.local\todolist.db
+%APPDATA%\app.kairos.local\kairos.db
 ```
 
 单一 SQLite 文件。复制它即为完整备份；删除它即为彻底清空。换机器时将该文件放入新机器的同一路径即可，无需登录任何账号。

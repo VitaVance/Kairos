@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { DragEvent as ReactDragEvent } from 'react';
-import type { Instant, LocalDate, Task, TaskId, TaskList } from '@todolist/core';
-import { endOfDay, endOfPeriod } from '@todolist/core';
-import { isUrgentByClock, quadrantOf } from '@todolist/core';
-import type { QuadrantKey } from '@todolist/ui';
+import type { Instant, LocalDate, Task, TaskId, TaskList } from '@kairos/core';
+import { endOfDay, endOfPeriod } from '@kairos/core';
+import { isUrgentByClock, quadrantOf } from '@kairos/core';
+import type { QuadrantKey } from '@kairos/ui';
 import {
   Badge,
   CollapsibleSection,
@@ -13,7 +13,7 @@ import {
   TextField,
   QUADRANT_COLOR,
   useTranslation,
-} from '@todolist/ui';
+} from '@kairos/ui';
 import { useTasks } from '../data/useTasks';
 import { useAppServices } from '../services';
 import { useNowInstant } from '../shared/useNow';

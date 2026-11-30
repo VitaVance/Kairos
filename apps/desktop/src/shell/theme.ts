@@ -1,13 +1,13 @@
 /**
  * Theme mode persistence + application.
  *
- * IMPORTANT — do NOT use `applyTheme()` from @todolist/ui for dark mode.
+ * IMPORTANT — do NOT use `applyTheme()` from @kairos/ui for dark mode.
  * `applyTheme` writes `--tl-*` values as *inline* styles on <html>. Inline
  * styles beat every stylesheet rule, so they would permanently pin the light
  * values and the `[data-theme="dark"]` block in tokens.css could never win.
  *
  * Instead we toggle `data-theme` on <html> and let tokens.css (plus the
- * `color-scheme` rule in @todolist/ui/styles.css) do the switching. Only
+ * `color-scheme` rule in @kairos/ui/styles.css) do the switching. Only
  * 'light' | 'dark' ever lands on the attribute; 'system' is resolved first.
  *
  * The *palette* (design direction) is a second, orthogonal axis written to
@@ -23,7 +23,7 @@ export type ResolvedTheme = 'light' | 'dark';
 /** The three shipped design directions. `refined` is the attribute-less default. */
 export type Palette = 'refined' | 'protool' | 'editorial';
 
-export const PALETTE_STORAGE_KEY = 'todolist.palette';
+export const PALETTE_STORAGE_KEY = 'kairos.palette';
 
 export const PALETTE_LABEL: Record<Palette, string> = {
   refined: '清简',
@@ -73,7 +73,7 @@ export function applyPalette(palette: Palette): void {
 }
 
 /** localStorage key — shared with any future native prefs bridge. */
-export const STORAGE_KEY = 'todolist.theme';
+export const STORAGE_KEY = 'kairos.theme';
 
 /** Media query used by resolveTheme and the ThemeToggle system subscription. */
 export const PREFERS_DARK_QUERY = '(prefers-color-scheme: dark)';

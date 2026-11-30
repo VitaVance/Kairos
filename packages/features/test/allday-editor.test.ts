@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { CalendarEntry, Instant, LocalDate } from '@todolist/core';
-import { addDays } from '@todolist/core';
+import type { CalendarEntry, Instant, LocalDate } from '@kairos/core';
+import { addDays } from '@kairos/core';
 
 /**
  * 全天日程在编辑器里的初值。

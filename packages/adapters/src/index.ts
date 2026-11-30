@@ -1,5 +1,5 @@
 /**
- * @todolist/adapters — concrete implementations of the core ports.
+ * @kairos/adapters — concrete implementations of the core ports.
  *
  * Nothing here imports React, Tauri or React Native. The SQLite layer talks to
  * an abstract `SqlDriver`; hosts wrap their own driver into that port.

@@ -1,6 +1,6 @@
 /** Pure helpers for the year overview — no DOM, no React, unit-tested. */
-import type { LocalDate } from '@todolist/core';
-import { addDays, startOfWeek } from '@todolist/core';
+import type { LocalDate } from '@kairos/core';
+import { addDays, startOfWeek } from '@kairos/core';
 import { eachOccupiedDay, entryDaySpan, localDateKey } from './time-math.js';
 
 export interface MonthCell {

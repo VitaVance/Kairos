@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import type { Instant, LocalDate } from '@todolist/core';
-import { initI18n } from '@todolist/ui';
+import type { Instant, LocalDate } from '@kairos/core';
+import { initI18n } from '@kairos/ui';
 import {
   precisionChoiceOf,
   scheduleForChoice,

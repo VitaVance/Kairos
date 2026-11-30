@@ -4,9 +4,9 @@ import {
   ImportService,
   ListService,
   TaskService,
-} from '@todolist/core';
-import type { Clock, IdGenerator, TaskList, UnitOfWork } from '@todolist/core';
-import type { AppServices, ListsApi } from '@todolist/features';
+} from '@kairos/core';
+import type { Clock, IdGenerator, TaskList, UnitOfWork } from '@kairos/core';
+import type { AppServices, ListsApi } from '@kairos/features';
 
 export interface CompositionDeps {
   readonly uow: UnitOfWork;

@@ -1,5 +1,5 @@
-import type { CalendarEntry, LocalDate } from '@todolist/core';
-import { endOfDay, startOfDay } from '@todolist/core';
+import type { CalendarEntry, LocalDate } from '@kairos/core';
+import { endOfDay, startOfDay } from '@kairos/core';
 import { useAsync } from './useAsync';
 import { useAppServices, useRevision } from '../services';
 

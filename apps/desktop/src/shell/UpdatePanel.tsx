@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import type { MouseEvent as ReactMouseEvent } from 'react';
-import { Button, useTranslation } from '@todolist/ui';
-import { evaluateUpdate } from '@todolist/features';
-import type { UpdateChecker, UpdateFetchStatus, UpdateSource } from '@todolist/features';
+import { Button, useTranslation } from '@kairos/ui';
+import { evaluateUpdate } from '@kairos/features';
+import type { UpdateChecker, UpdateFetchStatus, UpdateSource } from '@kairos/features';
 import './update-panel.css';
 
 /**

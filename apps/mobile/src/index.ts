@@ -1,6 +1,6 @@
-import { CalendarService, EventService, ListService, TaskService } from '@todolist/core';
-import type { Clock, IdGenerator, TaskList, UnitOfWork } from '@todolist/core';
-import type { AppServices } from '@todolist/features';
+import { CalendarService, EventService, ListService, TaskService } from '@kairos/core';
+import type { Clock, IdGenerator, TaskList, UnitOfWork } from '@kairos/core';
+import type { AppServices } from '@kairos/features';
 
 /**
  * Mobile composition root — deliberately mirrors apps/desktop/src/composition.ts.
@@ -8,7 +8,7 @@ import type { AppServices } from '@todolist/features';
  * Why this file exists in a skeleton: it proves the layering actually holds.
  * Bringing up iOS/Android means (a) picking a shell (Tauri 2 mobile target or
  * React Native), (b) writing one UnitOfWork adapter for its SQLite binding,
- * and (c) mounting the existing @todolist/features screens. No core change,
+ * and (c) mounting the existing @kairos/features screens. No core change,
  * no feature rewrite. If that ever stops being true, this file fails to
  * compile and the architecture has drifted.
  */

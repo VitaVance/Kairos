@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
-import type { CalendarEntry, LocalDate } from '@todolist/core';
-import { addDays, eachDay, startOfWeek } from '@todolist/core';
-import { useTranslation } from '@todolist/ui';
+import type { CalendarEntry, LocalDate } from '@kairos/core';
+import { addDays, eachDay, startOfWeek } from '@kairos/core';
+import { useTranslation } from '@kairos/ui';
 import { useRangeEntries } from '../data/useCalendarEntries';
 import {
   bucketAgendaByDay,

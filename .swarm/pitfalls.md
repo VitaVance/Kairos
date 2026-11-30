@@ -47,7 +47,7 @@
 
 ## 数据
 
-- 真实数据库：`C:\Users\EDY\AppData\Roaming\app.todolist.local\todolist.db`
+- 真实数据库：`C:\Users\EDY\AppData\Roaming\app.kairos.local\kairos.db`
 - 18 任务 + 13 日程；**13 条日程里跨天的 0 条**，最长 1.5 小时。
 - id 形如 `task_<uuid>` / `event_<uuid>` / `list_<uuid>`，两类前缀天然不冲突。
 
@@ -62,7 +62,7 @@
 - **断言 `undefined < 3` 是 false**：皮肤循环跑在没有按钮的页面上会静默通过。
   先断言元素存在，再断言数值。
 - **真库 ≠ dev server 的数据**：dev 是内存库、每次按今天重播种子；打包版读
-  `%APPDATA%/app.todolist.local/todolist.db`。日期类判断必须注明是哪一份。
+  `%APPDATA%/app.kairos.local/kairos.db`。日期类判断必须注明是哪一份。
 
 ## 第三轮追加 2
 

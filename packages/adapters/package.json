@@ -1,5 +1,5 @@
 {
-  "name": "@todolist/adapters",
+  "name": "@kairos/adapters",
   "version": "0.3.0",
   "private": true,
   "license": "MIT",
@@ -14,7 +14,7 @@
     "lint": "tsc --noEmit"
   },
   "dependencies": {
-    "@todolist/core": "workspace:*"
+    "@kairos/core": "workspace:*"
   },
   "devDependencies": {
     "typescript": "^5.9.3",

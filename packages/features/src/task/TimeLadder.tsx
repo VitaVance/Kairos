@@ -1,4 +1,4 @@
-import { ClockIcon, TimeDayIcon, TimeNoneIcon, TimePeriodIcon } from '@todolist/ui';
+import { ClockIcon, TimeDayIcon, TimeNoneIcon, TimePeriodIcon } from '@kairos/ui';
 import type { LadderRung } from './time-ladder';
 
 /**

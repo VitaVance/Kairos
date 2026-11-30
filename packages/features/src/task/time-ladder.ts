@@ -1,5 +1,5 @@
-import type { DuePeriod, LocalDate, Task } from '@todolist/core';
-import { daysFromToday, duePrecisionOf } from '@todolist/core';
+import type { DuePeriod, LocalDate, Task } from '@kairos/core';
+import { daysFromToday, duePrecisionOf } from '@kairos/core';
 import { formatDueDate, periodLabel } from './due-label';
 
 /**

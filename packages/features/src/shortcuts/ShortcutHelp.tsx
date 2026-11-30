@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { MouseEvent as ReactMouseEvent } from 'react';
-import { useTranslation } from '@todolist/ui';
+import { useTranslation } from '@kairos/ui';
 import { formatBinding, isEditableTarget, useSequencePending } from './useShortcuts';
 import './shortcuts.css';
 

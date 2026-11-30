@@ -1,7 +1,7 @@
 import { useCallback, useState } from 'react';
-import { todayLocal } from '@todolist/core';
-import type { LocalDate, ListId, Quadrant } from '@todolist/core';
-import { IconButton, PlusIcon, TextField, useTranslation } from '@todolist/ui';
+import { todayLocal } from '@kairos/core';
+import type { LocalDate, ListId, Quadrant } from '@kairos/core';
+import { IconButton, PlusIcon, TextField, useTranslation } from '@kairos/ui';
 import { useTasks } from '../data/useTasks';
 import { useAppServices } from '../services';
 import { useToast } from '../undo/UndoProvider';

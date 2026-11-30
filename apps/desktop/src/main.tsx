@@ -1,12 +1,12 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import '@todolist/ui/tokens.css';
-import '@todolist/ui/styles.css';
-import '@todolist/features/styles.css';
+import '@kairos/ui/tokens.css';
+import '@kairos/ui/styles.css';
+import '@kairos/features/styles.css';
 import './app.css';
 import './shell/shell.css';
 import { applyPalette, applyThemeMode, readStoredPalette, readStoredTheme } from './shell/theme';
-import { initI18n } from '@todolist/ui';
+import { initI18n } from '@kairos/ui';
 import { App } from './App';
 
 // Apply both theme axes before the first paint so there is no light flash and

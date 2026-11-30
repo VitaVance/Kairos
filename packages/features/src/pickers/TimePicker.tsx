@@ -1,6 +1,6 @@
 import type { KeyboardEvent } from 'react';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Button, ClockIcon, Popover, useTranslation } from '@todolist/ui';
+import { Button, ClockIcon, Popover, useTranslation } from '@kairos/ui';
 import { trapTabKey } from './picker-nav';
 import { formatClock, parseTimeInput, splitClock } from './picker-math';
 import './pickers.css';

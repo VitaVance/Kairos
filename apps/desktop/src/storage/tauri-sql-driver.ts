@@ -1,5 +1,5 @@
 import type Database from '@tauri-apps/plugin-sql';
-import type { SqlDriver } from '@todolist/adapters';
+import type { SqlDriver } from '@kairos/adapters';
 
 /**
  * Tauri host wrapper for the adapters-internal `SqlDriver` port.
@@ -16,7 +16,7 @@ import type { SqlDriver } from '@todolist/adapters';
  * copy from the readonly port type to the mutable `unknown[]` the plugin wants.
  */
 
-const DATABASE_URL = 'sqlite:todolist.db';
+const DATABASE_URL = 'sqlite:kairos.db';
 
 let databasePromise: Promise<Database> | null = null;
 
@@ -43,6 +43,7 @@ export interface TauriSqlDriverHandle {
   /** Release the plugin's connection pool (Tauri keeps one per database path). */
   readonly close: () => Promise<void>;
 }
+
 
 export async function createTauriSqlDriver(): Promise<TauriSqlDriverHandle> {
   const db = await loadDatabase();

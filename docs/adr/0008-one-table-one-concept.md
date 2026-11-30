@@ -184,7 +184,7 @@ export interface UnitOfWork {
 
 迁移前必须：
 
-1. 把 `todolist.db` 复制成 `todolist.db.pre-v6-{timestamp}`；
+1. 把 `kairos.db` 复制成 `kairos.db.pre-v6-{timestamp}`；
 2. 迁移在**单个事务**里跑（`TransactionPort` 已存在，见 `sql-driver.ts:31`）；
 3. 迁移后跑完整性断言：`items` 条数 == 旧 `tasks + events` 条数、每条能读出、
    每个 `list_id` 都指向存在的清单；

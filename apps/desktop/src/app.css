@@ -1,5 +1,5 @@
 /**
- * Shell layout. Consumes @todolist/ui tokens only (--tl-*), never literals,
+ * Shell layout. Consumes @kairos/ui tokens only (--tl-*), never literals,
  * so the winning design direction can be swapped by editing packages/ui.
  */
 
@@ -184,7 +184,7 @@ body {
   color: var(--tl-danger-ink) !important;
 }
 
-/* The bottom group renders @todolist/ui IconButtons (30px) while the nav
+/* The bottom group renders @kairos/ui IconButtons (30px) while the nav
    group above uses `.side-rail__item` (36px), so the rail's two stacks had
    different widths and the lower icons sat 1.5px further left. Match sizes. */
 .side-rail .tl-icon-btn {

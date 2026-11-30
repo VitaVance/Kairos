@@ -1,5 +1,5 @@
-import type { Item } from '@todolist/core';
-import { itemFromEvent, itemFromTask } from '@todolist/core';
+import type { Item } from '@kairos/core';
+import { itemFromEvent, itemFromTask } from '@kairos/core';
 import type { SqlDriver } from '../sql-driver.js';
 import { encodeRecurrenceValue } from '../recurrence-codec.js';
 import { rowToEvent, rowToTask } from './mapping.js';
@@ -270,7 +270,7 @@ function toVersion(raw: unknown): number {
  * v6 data step: every legacy `tasks` / `events` row becomes one `items` row.
  *
  * The per-row decision (which granularity, whether the instant survives) lives
- * in `@todolist/core`'s `itemFromTask` / `itemFromEvent` — the same functions
+ * in `@kairos/core`'s `itemFromTask` / `itemFromEvent` — the same functions
  * the in-memory adapter uses. Copying that logic into SQL would give the
  * project a second source of truth for the one rule the whole migration
  * depends on.

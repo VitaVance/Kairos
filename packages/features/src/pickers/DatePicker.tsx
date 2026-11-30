@@ -1,7 +1,7 @@
 import type { KeyboardEvent } from 'react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { LocalDate } from '@todolist/core';
-import { addDays, startOfWeek, todayLocal } from '@todolist/core';
+import type { LocalDate } from '@kairos/core';
+import { addDays, startOfWeek, todayLocal } from '@kairos/core';
 import {
   CalendarIcon,
   ChevronDownIcon,
@@ -10,7 +10,7 @@ import {
   IconButton,
   Popover,
   useTranslation,
-} from '@todolist/ui';
+} from '@kairos/ui';
 import { buildMonthGrid } from '../calendar/year-math';
 import { trapTabKey } from './picker-nav';
 import {

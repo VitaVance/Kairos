@@ -18,8 +18,8 @@ import type {
   TaskList,
   TaskPatch,
   TaskRepository,
-} from '@todolist/core';
-import type { IdGenerator } from '@todolist/core';
+} from '@kairos/core';
+import type { IdGenerator } from '@kairos/core';
 import { EntityNotFoundError, InvalidEntityError } from '../errors.js';
 import {
   EVENT_FIELD_COLUMNS,

@@ -2,7 +2,7 @@
  * Demo-corpus text, one corpus per shipped UI language.
  *
  * These are *plain data*, not UI copy: the adapters package must not depend on
- * `@todolist/ui` (dependency-cruiser enforces it), so it cannot call `t()`.
+ * `@kairos/ui` (dependency-cruiser enforces it), so it cannot call `t()`.
  * The seeder receives the language chosen at first run and picks a corpus once;
  * the rows it writes are ordinary user content and are never retranslated.
  *
@@ -280,7 +280,7 @@ export const SEED_CORPORA: Readonly<Record<SeedLanguage, DemoCorpus>> = {
 /**
  * Map any locale tag onto a corpus the app actually ships.
  *
- * Mirrors `detectLanguage` in `@todolist/ui` (deliberately duplicated rather
+ * Mirrors `detectLanguage` in `@kairos/ui` (deliberately duplicated rather
  * than imported: the adapters package must not depend on presentation). Any
  * Chinese tag gets the Simplified Chinese corpus; everything else — including
  * an unknown or missing tag — gets English, matching `fallbackLng: 'en'`.

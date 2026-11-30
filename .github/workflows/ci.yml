@@ -82,7 +82,7 @@ jobs:
         run: pnpm test
 
       - name: Build web bundle
-        run: pnpm --filter @todolist/desktop build
+        run: pnpm --filter @kairos/desktop build
 
   # The desktop binary needs a Rust toolchain and a cold build costs minutes,
   # so this job only runs where it can actually catch something the web job
@@ -168,4 +168,4 @@ jobs:
         # stay absent here, because CI on a fork PR never sees the secret. This
         # job only proves the Rust side compiles and links; the signed bundle
         # is release.yml's job, where the key does exist.
-        run: pnpm --filter @todolist/desktop tauri build --no-bundle
+        run: pnpm --filter @kairos/desktop tauri build --no-bundle

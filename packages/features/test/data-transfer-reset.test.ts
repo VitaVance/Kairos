@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { i18n, initI18n } from '@todolist/ui';
+import { i18n, initI18n } from '@kairos/ui';
 import { resetCopy, resetLossLine } from '../src/data/DataTransferPanel';
 
 /**

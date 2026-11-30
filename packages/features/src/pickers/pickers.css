@@ -4,7 +4,7 @@
    Everything here is a --tl-* token or a mix toward --tl-tint-base; no literal
    colours and never `color-mix(..., white)`. The components live in
    packages/ui (Popover, IconButton) but the grid/time layout is feature CSS
-   so packages/ui stays free of @todolist/core imports.
+   so packages/ui stays free of @kairos/core imports.
    ========================================================================== */
 
 /* ---------------- Shared trigger ---------------- */

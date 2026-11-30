@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { SqlDriver } from '@todolist/adapters';
+import type { SqlDriver } from '@kairos/adapters';
 import type { BackupHostIo } from '../src/storage/backup';
 import { migrateWithBackup } from '../src/storage';
 
@@ -110,7 +110,7 @@ function eventRows(count: number): unknown[] {
 
 function fakeIo(files: Map<string, string>, overrides: Partial<BackupHostIo> = {}) {
   const events: string[] = [];
-  const dbPath = '/config/todolist.db';
+  const dbPath = '/config/kairos.db';
   const io: BackupHostIo = {
     dbPath,
     copyFile: async (from, to) => {
@@ -137,7 +137,7 @@ const TARGET = 6;
 
 describe('migrateWithBackup', () => {
   it('backs up before migrating when data exists and schema is behind', async () => {
-    const files = new Map([['/config/todolist.db', 'v5-bytes']]);
+    const files = new Map([['/config/kairos.db', 'v5-bytes']]);
     const { io, events } = fakeIo(files);
     // After migration the v6 items must satisfy the expectation (3 = 2+1 tasks+events).
     const { driver } = fakeDatabase({
@@ -156,9 +156,9 @@ describe('migrateWithBackup', () => {
 
     // The backup exists with the pre-migration bytes, and the pool was closed
     // before the copy and reopened after.
-    const backup = '/config/todolist.db.pre-v6-2026-11-30T09-33-12.456Z.bak';
+    const backup = '/config/kairos.db.pre-v6-2026-11-30T09-33-12.456Z.bak';
     expect(files.get(backup)).toBe('v5-bytes');
-    expect(events).toEqual(['close', `copy /config/todolist.db -> ${backup}`, 'reopen']);
+    expect(events).toEqual(['close', `copy /config/kairos.db -> ${backup}`, 'reopen']);
   });
 
   it('aborts before migrating when the backup fails (no silent continue)', async () => {
@@ -180,8 +180,8 @@ describe('migrateWithBackup', () => {
   });
 
   it('restores the backup when the post-migration assertion fails', async () => {
-    const backup = '/config/todolist.db.pre-v6-2026-11-30T09-33-12.456Z.bak';
-    const files = new Map([['/config/todolist.db', 'v5-bytes']]);
+    const backup = '/config/kairos.db.pre-v6-2026-11-30T09-33-12.456Z.bak';
+    const files = new Map([['/config/kairos.db', 'v5-bytes']]);
     const { io, events } = fakeIo(files);
     const { driver } = fakeDatabase({
       schemaVersion: 5,
@@ -200,13 +200,13 @@ describe('migrateWithBackup', () => {
     ).rejects.toThrow(/已回滚到迁移前的备份/);
 
     // The restore overwrote the half-migrated file, and the backup survives.
-    expect(files.get('/config/todolist.db')).toBe('v5-bytes');
+    expect(files.get('/config/kairos.db')).toBe('v5-bytes');
     expect(files.get(backup)).toBe('v5-bytes');
-    expect(events).toContain(`copy ${backup} -> /config/todolist.db`);
+    expect(events).toContain(`copy ${backup} -> /config/kairos.db`);
   });
 
   it('reports both paths when the restore itself fails', async () => {
-    const files = new Map([['/config/todolist.db', 'v5-bytes']]);
+    const files = new Map([['/config/kairos.db', 'v5-bytes']]);
     let copies = 0;
     const { io } = fakeIo(files, {
       copyFile: async (from, to) => {
@@ -249,7 +249,7 @@ describe('migrateWithBackup', () => {
   });
 
   it('backs up when data exists even if the target is still pre-v6 (B0 before B1)', async () => {
-    const files = new Map([['/config/todolist.db', 'v4-bytes']]);
+    const files = new Map([['/config/kairos.db', 'v4-bytes']]);
     const { io, events } = fakeIo(files);
     const { driver } = fakeDatabase({
       schemaVersion: 4,
@@ -262,13 +262,13 @@ describe('migrateWithBackup', () => {
     // but a v4→v5 upgrade on real data must still be protected.
     await migrateWithBackup(driver, { io, now: NOW, targetVersion: 5 });
 
-    const backup = '/config/todolist.db.pre-v5-2026-11-30T09-33-12.456Z.bak';
+    const backup = '/config/kairos.db.pre-v5-2026-11-30T09-33-12.456Z.bak';
     expect(files.get(backup)).toBe('v4-bytes');
     expect(events).toContain('close');
   });
 
   it('skips backup when the schema is already current', async () => {
-    const files = new Map([['/config/todolist.db', 'v6-bytes']]);
+    const files = new Map([['/config/kairos.db', 'v6-bytes']]);
     const { io, events } = fakeIo(files);
     const { driver } = fakeDatabase({
       schemaVersion: 6,

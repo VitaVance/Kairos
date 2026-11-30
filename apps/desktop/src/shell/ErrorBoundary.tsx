@@ -1,6 +1,6 @@
 import { Component, useEffect, useRef } from 'react';
 import type { ErrorInfo, ReactNode } from 'react';
-import { i18n } from '@todolist/ui';
+import { i18n } from '@kairos/ui';
 
 /**
  * Error handling for the desktop shell.
@@ -15,7 +15,7 @@ import { i18n } from '@todolist/ui';
  * re-render on `languageChanged`.
  */
 
-const LOG_PREFIX = '[todolist] ErrorBoundary';
+const LOG_PREFIX = '[kairos] ErrorBoundary';
 
 /** Catalog-bound translator for the `errors` namespace. */
 function te() {

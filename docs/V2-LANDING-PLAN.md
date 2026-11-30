@@ -66,7 +66,7 @@ ADR 0006 的「区间改计数」要等 B 阶段的 `granularity` 与 `blocks_ti
 现状：代码里**没有任何自动备份**。用户目录里那些 `.bak-*` 是我手工建的，不是产品行为。
 
 要求：
-1. 迁移前把 `todolist.db` 复制成 `todolist.db.pre-v{n}-{timestamp}`；
+1. 迁移前把 `kairos.db` 复制成 `kairos.db.pre-v{n}-{timestamp}`；
 2. 迁移在单个事务里跑，失败整批回滚；
 3. 迁移后跑一遍完整性断言（条数、每条能否读出、清单引用还在）；
 4. 断言失败 → 恢复备份 + 报错，**不进入应用**。

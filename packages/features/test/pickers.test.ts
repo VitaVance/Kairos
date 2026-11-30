@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import type { LocalDate } from '@todolist/core';
-import { initTemporal } from '@todolist/core';
-import { initI18n } from '@todolist/ui';
+import type { LocalDate } from '@kairos/core';
+import { initTemporal } from '@kairos/core';
+import { initI18n } from '@kairos/ui';
 import en from '../../ui/src/i18n/locales/en/pickers.json';
 import zh from '../../ui/src/i18n/locales/zh-CN/pickers.json';
 import {

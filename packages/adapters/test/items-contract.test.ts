@@ -1,6 +1,6 @@
 import { DatabaseSync } from 'node:sqlite';
 import { beforeEach, describe, expect, it } from 'vitest';
-import type { Instant, Item, LocalDate, ListId, UnitOfWork } from '@todolist/core';
+import type { Instant, Item, LocalDate, ListId, UnitOfWork } from '@kairos/core';
 import { migrate } from '../src/sqlite/schema.js';
 import { MemoryUnitOfWork } from '../src/memory/MemoryUnitOfWork.js';
 import { SqliteUnitOfWork } from '../src/sqlite/SqliteUnitOfWork.js';

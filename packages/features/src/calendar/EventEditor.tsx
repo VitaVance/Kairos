@@ -7,9 +7,9 @@ import type {
   ListId,
   LocalDate,
   NewEvent,
-} from '@todolist/core';
-import { addDays, todayLocal } from '@todolist/core';
-import { Button, Checkbox, IconButton, useTranslation } from '@todolist/ui';
+} from '@kairos/core';
+import { addDays, todayLocal } from '@kairos/core';
+import { Button, Checkbox, IconButton, useTranslation } from '@kairos/ui';
 import { useAppServices, useLists } from '../services';
 import { DatePicker } from '../pickers/DatePicker';
 import { TimePicker } from '../pickers/TimePicker';

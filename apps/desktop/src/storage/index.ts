@@ -1,6 +1,6 @@
-import { MemoryUnitOfWork, SqliteUnitOfWork, migrate, migrations } from '@todolist/adapters';
-import type { SqlDriver } from '@todolist/adapters';
-import type { IdGenerator, UnitOfWork } from '@todolist/core';
+import { MemoryUnitOfWork, SqliteUnitOfWork, migrate, migrations } from '@kairos/adapters';
+import type { SqlDriver } from '@kairos/adapters';
+import type { IdGenerator, UnitOfWork } from '@kairos/core';
 import { assertMigrationIntegrity, backupBeforeMigration, restoreFromBackup } from './backup';
 import type { BackupHostIo } from './backup';
 import { createTauriBackupIo } from './tauri-backup';
@@ -9,7 +9,7 @@ import { createTauriSqlDriver, isTauri } from './tauri-sql-driver';
 /**
  * How this process stores data.
  *
- * - `sqlite` — a real file in the Tauri app-config dir (`todolist.db`).
+ * - `sqlite` — a real file in the Tauri app-config dir (`kairos.db`).
  * - `memory` — the in-memory adapter, for `pnpm dev` in a plain browser.
  */
 export type StorageMode = 'sqlite' | 'memory';
@@ -106,7 +106,7 @@ interface MigrateWithBackupOptions {
  * Backup → migrate → assert, in that order (ADR 0008 §3.1–3.4).
  *
  * On a **fresh** database (nothing to back up, nothing to lose) backup and
- * assertion are both skipped: `todolist.db` does not exist yet, and there are
+ * assertion are both skipped: `kairos.db` does not exist yet, and there are
  * zero pre-migration rows to compare. On an **existing** database there is no
  * "retry without backup" path — that is the whole point of B0.
  *
@@ -199,7 +199,7 @@ export interface StorageTestSeams {
 /**
  * Pick the storage backend for the current host.
  *
- * Inside the Tauri webview: open `sqlite:todolist.db`, back it up, apply the
+ * Inside the Tauri webview: open `sqlite:kairos.db`, back it up, apply the
  * adapter migrations (idempotent, safe on every start), assert the result, and
  * return a SQLite-backed `UnitOfWork`.
  *

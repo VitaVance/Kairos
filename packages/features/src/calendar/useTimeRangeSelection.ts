@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { PointerEvent as ReactPointerEvent } from 'react';
-import type { LocalDate } from '@todolist/core';
+import type { LocalDate } from '@kairos/core';
 import type { MinuteBounds } from './time-math';
 import { isDragDistance, minuteAtOffset, selectionRange } from './time-math';
 

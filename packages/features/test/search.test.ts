@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { Instant, ListId, LocalDate, Task, TaskId } from '@todolist/core';
+import type { Instant, ListId, LocalDate, Task, TaskId } from '@kairos/core';
 import {
   applyFilters,
   highlightRanges,

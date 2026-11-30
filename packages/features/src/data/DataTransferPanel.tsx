@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import './data-transfer.css';
 import type { DragEvent } from 'react';
-import { useTranslation } from '@todolist/ui';
+import { useTranslation } from '@kairos/ui';
 import type { AppServices } from '../services';
 import { useAppServices, useLists, useRevision } from '../services';
 import { useUndoOptional } from '../undo/UndoProvider';
@@ -64,7 +64,7 @@ function timestampSlug(date: Date): string {
 
 /** Default JSON backup file name, exposed for hosts and tests. */
 export function exportFileName(date: Date): string {
-  return `todolist-backup-${timestampSlug(date)}.json`;
+  return `kairos-backup-${timestampSlug(date)}.json`;
 }
 
 /** The `misc` translator, inferred from the hook so no i18next type import is needed. */

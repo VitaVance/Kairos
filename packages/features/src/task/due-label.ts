@@ -1,6 +1,6 @@
-import type { DuePeriod, LocalDate, Task } from '@todolist/core';
-import { daysFromToday } from '@todolist/core';
-import { currentLanguage, i18n } from '@todolist/ui';
+import type { DuePeriod, LocalDate, Task } from '@kairos/core';
+import { daysFromToday } from '@kairos/core';
+import { currentLanguage, i18n } from '@kairos/ui';
 
 /**
  * Pure due-date label shared by every task surface.

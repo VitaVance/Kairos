@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { CalendarEvent, Instant, LocalDate, Task } from '@todolist/core';
-import { itemFromEvent, itemFromTask, itemLocalDate, taskFromItem } from '@todolist/core';
+import type { CalendarEvent, Instant, LocalDate, Task } from '@kairos/core';
+import { itemFromEvent, itemFromTask, itemLocalDate, taskFromItem } from '@kairos/core';
 
 /**
  * ADR 0008 的迁移规则。这些函数是 v6 迁移的**唯一**规则来源 ——

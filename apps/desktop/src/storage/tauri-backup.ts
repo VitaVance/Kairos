@@ -18,14 +18,14 @@ import type { BackupHostIo } from './backup';
  * Why not `@tauri-apps/plugin-fs`: adding a whole plugin (crate + capability
  * surface) for two calls would widen the app's filesystem reach far beyond the
  * one directory it needs. The two commands are scoped to the database's own
- * directory and its `todolist.db*` files.
+ * directory and its `kairos.db*` files.
  *
- * Path parity with the SQL plugin: `tauri-plugin-sql` resolves `sqlite:todolist.db`
+ * Path parity with the SQL plugin: `tauri-plugin-sql` resolves `sqlite:kairos.db`
  * against `app_config_dir()` (not the data dir; see its `path_mapper`), so
  * `appConfigDir()` here keeps backups next to the file they protect.
  */
 
-const DATABASE_FILE = 'todolist.db';
+const DATABASE_FILE = 'kairos.db';
 const DATABASE_URL = `sqlite:${DATABASE_FILE}`;
 
 /** Created lazily so the browser dev build never evaluates Tauri APIs. */

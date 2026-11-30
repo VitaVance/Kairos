@@ -1,4 +1,4 @@
-import type { Task, Urgency } from '@todolist/core';
+import type { Task, Urgency } from '@kairos/core';
 
 /**
  * Which urgency badge a row should show, if any.

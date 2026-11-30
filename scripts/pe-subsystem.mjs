@@ -15,8 +15,8 @@
  * This script was written after shipping exactly that bug.
  *
  * Usage:
- *   node scripts/pe-subsystem.mjs "D:\Program Files\清单\todolist.exe"
- *   pnpm exec node scripts/pe-subsystem.mjs apps/desktop/src-tauri/target/release/todolist.exe
+ *   node scripts/pe-subsystem.mjs "D:\Program Files\清单\kairos.exe"
+ *   pnpm exec node scripts/pe-subsystem.mjs apps/desktop/src-tauri/target/release/kairos.exe
  *
  * Exits non-zero when the file is not a PE image or is not a GUI binary, so it
  * can be used as a post-build gate.

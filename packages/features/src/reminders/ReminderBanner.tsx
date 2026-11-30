@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import './reminders.css';
-import { useTranslation, currentLanguage } from '@todolist/ui';
+import { useTranslation, currentLanguage } from '@kairos/ui';
 import type { ReminderItem } from './ReminderScheduler';
 import { reminderKey } from './ReminderScheduler';
 

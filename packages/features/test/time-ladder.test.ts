@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import type { Instant, LocalDate } from '@todolist/core';
-import { initI18n } from '@todolist/ui';
+import type { Instant, LocalDate } from '@kairos/core';
+import { initI18n } from '@kairos/ui';
 import { ladderLabel, rungOf } from '../src/task/time-ladder';
 
 const TODAY = '2026-11-26' as LocalDate;

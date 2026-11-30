@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { CalendarEvent, Task } from '@todolist/core';
-import { reminderKey, ReminderState } from '@todolist/features';
-import type { Notifier, ReminderItem } from '@todolist/features';
-import { useAppServices } from '@todolist/features';
-import { useRevision, useTasks } from '@todolist/features';
+import type { CalendarEvent, Task } from '@kairos/core';
+import { reminderKey, ReminderState } from '@kairos/features';
+import type { Notifier, ReminderItem } from '@kairos/features';
+import { useAppServices } from '@kairos/features';
+import { useRevision, useTasks } from '@kairos/features';
 
 const TICK_MS = 30_000;
 const WINDOW_MINUTES = 10;

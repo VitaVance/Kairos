@@ -1,7 +1,7 @@
 import { DatabaseSync } from 'node:sqlite';
 import { describe, expect, it } from 'vitest';
-import type { Instant, LocalDate, ListId } from '@todolist/core';
-import { itemFromTask } from '@todolist/core';
+import type { Instant, LocalDate, ListId } from '@kairos/core';
+import { itemFromTask } from '@kairos/core';
 import { migrate } from '../src/sqlite/schema.js';
 import { SqliteUnitOfWork } from '../src/sqlite/SqliteUnitOfWork.js';
 import { CryptoIdGenerator } from '../src/system/CryptoIdGenerator.js';

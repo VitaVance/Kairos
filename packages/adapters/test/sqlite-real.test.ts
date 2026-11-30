@@ -4,7 +4,7 @@ import { CryptoIdGenerator } from '../src/system/CryptoIdGenerator.js';
 import { migrate } from '../src/sqlite/schema.js';
 import { SqliteUnitOfWork } from '../src/sqlite/SqliteUnitOfWork.js';
 import type { SqlDriver } from '../src/sql-driver.js';
-import type { NewList, Recurrence, Task } from '@todolist/core';
+import type { NewList, Recurrence, Task } from '@kairos/core';
 
 /**
  * Integration tests against a REAL SQLite engine (Node 25's `node:sqlite`).

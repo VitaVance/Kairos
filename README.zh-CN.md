@@ -122,7 +122,7 @@ Kairos 的取舍很明确：
 ## 你的数据在哪
 
 ```
-C:\Users\<你的用户名>\AppData\Roaming\app.todolist.local\todolist.db
+C:\Users\<你的用户名>\AppData\Roaming\app.kairos.local\kairos.db
 ```
 
 一个 SQLite 文件。**复制它就是完整备份，删掉它就是彻底清空。**

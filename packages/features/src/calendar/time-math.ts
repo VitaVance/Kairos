@@ -1,7 +1,7 @@
 /** Pure time math for the calendar surfaces — no DOM, no React, unit-tested. */
-import type { CalendarEntry, LocalDate } from '@todolist/core';
-import { APP_TIME_ZONE, addDays } from '@todolist/core';
-import { i18n } from '@todolist/ui';
+import type { CalendarEntry, LocalDate } from '@kairos/core';
+import { APP_TIME_ZONE, addDays } from '@kairos/core';
+import { i18n } from '@kairos/ui';
 
 const HH_MM = /^(\d{2}):(\d{2})$/;
 

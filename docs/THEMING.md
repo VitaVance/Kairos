@@ -8,7 +8,7 @@
 | 设计方向（皮肤） | `<html data-palette>` | 缺省（= 清简）/ `protool` / `editorial` |
 
 右上角调色板按钮打开的面板同时控制两者。选择分别持久化在
-`localStorage` 的 `todolist.theme` 与 `todolist.palette`。
+`localStorage` 的 `kairos.theme` 与 `kairos.palette`。
 
 ## 三套皮肤
 

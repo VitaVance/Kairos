@@ -15,7 +15,7 @@ import type {
   TaskList,
   TaskPatch,
   UnitOfWork,
-} from '@todolist/core';
+} from '@kairos/core';
 import { EntityNotFoundError, InvalidEntityError } from '../errors.js';
 import {
   EVENT_PATCH_FIELDS,
@@ -23,7 +23,7 @@ import {
   LIST_PATCH_FIELDS,
   TASK_PATCH_FIELDS,
 } from '../fields.js';
-import type { IdGenerator } from '@todolist/core';
+import type { IdGenerator } from '@kairos/core';
 
 /**
  * Full in-memory `UnitOfWork` for development and tests.

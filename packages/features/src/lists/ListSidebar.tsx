@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { ListId, LocalDate, NewList, Task, TaskId, TaskList } from '@todolist/core';
-import { daysFromToday, isSystemInbox, listDisplayName, todayLocal } from '@todolist/core';
-import { IconButton, MoreIcon, PlusIcon, useTranslation } from '@todolist/ui';
+import type { ListId, LocalDate, NewList, Task, TaskId, TaskList } from '@kairos/core';
+import { daysFromToday, isSystemInbox, listDisplayName, todayLocal } from '@kairos/core';
+import { IconButton, MoreIcon, PlusIcon, useTranslation } from '@kairos/ui';
 import { DEFAULT_LIST_COLOR, LIST_HUE_HEX, ListEditor } from './ListEditor';
 import type { ListEditorValue } from './ListEditor';
 import type { UndoCommand } from '../undo/undo-stack';

@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import type { CalendarService, EventService, ListService, TaskService, TaskList } from '@todolist/core';
+import type { CalendarService, EventService, ListService, TaskService, TaskList } from '@kairos/core';
 import type { ReactNode } from 'react';
 
 /**

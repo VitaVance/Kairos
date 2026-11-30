@@ -1,7 +1,7 @@
 import { DatabaseSync } from 'node:sqlite';
 import { describe, expect, it } from 'vitest';
-import { duePrecisionOf, isSystemInbox, isUrgentByClock, itemLocalDate, quadrantOf, taskFromItem } from '@todolist/core';
-import type { Instant, Task, TaskList } from '@todolist/core';
+import { duePrecisionOf, isSystemInbox, isUrgentByClock, itemLocalDate, quadrantOf, taskFromItem } from '@kairos/core';
+import type { Instant, Task, TaskList } from '@kairos/core';
 import {
   CryptoIdGenerator,
   DEMO_EVENT_KEYS,

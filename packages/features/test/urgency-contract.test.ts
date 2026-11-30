@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { Instant, LocalDate, Task } from '@todolist/core';
-import { isUrgentByClock, quadrantOf, urgencyOf } from '@todolist/core';
+import type { Instant, LocalDate, Task } from '@kairos/core';
+import { isUrgentByClock, quadrantOf, urgencyOf } from '@kairos/core';
 import { dragVerdict } from '../src/quadrant/drag-verdict';
 import { urgencyBadge } from '../src/quadrant/urgency-badge';
 

@@ -1,5 +1,5 @@
-import { formatReminderNotification, reminderKey, selectUnannounced } from '@todolist/features';
-import type { Notifier, ReminderItem } from '@todolist/features';
+import { formatReminderNotification, reminderKey, selectUnannounced } from '@kairos/features';
+import type { Notifier, ReminderItem } from '@kairos/features';
 import { isTauri } from '../host';
 
 /**

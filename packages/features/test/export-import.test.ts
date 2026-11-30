@@ -8,8 +8,8 @@ import type {
   Task,
   TaskId,
   TaskList,
-} from '@todolist/core';
-import { initI18n } from '@todolist/ui';
+} from '@kairos/core';
+import { initI18n } from '@kairos/ui';
 import {
   BACKUP_FORMAT,
   BACKUP_VERSION,

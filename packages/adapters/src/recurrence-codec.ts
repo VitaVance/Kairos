@@ -1,5 +1,5 @@
-import type { Recurrence } from '@todolist/core';
-import { isValidRecurrence } from '@todolist/core';
+import type { Recurrence } from '@kairos/core';
+import { isValidRecurrence } from '@kairos/core';
 
 /**
  * Recurrence ⇄ SQLite TEXT codec.

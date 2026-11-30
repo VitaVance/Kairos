@@ -1,5 +1,5 @@
 {
-  "name": "@todolist/desktop",
+  "name": "@kairos/desktop",
   "version": "0.3.0",
   "private": true,
   "license": "MIT",
@@ -20,10 +20,10 @@
     "@tauri-apps/plugin-opener": "^2.7.3",
     "@tauri-apps/plugin-sql": "^2.6.0",
     "@tauri-apps/plugin-updater": "^2.14.1",
-    "@todolist/adapters": "workspace:*",
-    "@todolist/core": "workspace:*",
-    "@todolist/features": "workspace:*",
-    "@todolist/ui": "workspace:*",
+    "@kairos/adapters": "workspace:*",
+    "@kairos/core": "workspace:*",
+    "@kairos/features": "workspace:*",
+    "@kairos/ui": "workspace:*",
     "react": "^19.2.0",
     "react-dom": "^19.2.0"
   },

@@ -1,4 +1,4 @@
-import type { ListId, Task } from '@todolist/core';
+import type { ListId, Task } from '@kairos/core';
 
 /**
  * Pure search helpers. Everything here is synchronous and side-effect free so

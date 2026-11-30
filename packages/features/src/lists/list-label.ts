@@ -1,6 +1,6 @@
-import type { TaskList } from '@todolist/core';
-import { listDisplayName } from '@todolist/core';
-import { i18n } from '@todolist/ui';
+import type { TaskList } from '@kairos/core';
+import { listDisplayName } from '@kairos/core';
+import { i18n } from '@kairos/ui';
 
 /**
  * Display name for a list, resolved in the active language.

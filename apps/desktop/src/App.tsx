@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react';
-import { CryptoIdGenerator, SystemClock, resetAllData, seedDemoData } from '@todolist/adapters';
-import type { TaskList } from '@todolist/core';
-import { TaskService, initTemporal } from '@todolist/core';
-import { resolveInitialLanguage } from '@todolist/ui';
-import { AppServicesProvider } from '@todolist/features';
-import type { Notifier } from '@todolist/features';
+import { CryptoIdGenerator, SystemClock, resetAllData, seedDemoData } from '@kairos/adapters';
+import type { TaskList } from '@kairos/core';
+import { TaskService, initTemporal } from '@kairos/core';
+import { resolveInitialLanguage } from '@kairos/ui';
+import { AppServicesProvider } from '@kairos/features';
+import type { Notifier } from '@kairos/features';
 import { Shell } from './shell/Shell';
 import { createTauriNotifier } from './shell/tauri-notifier';
 import { UPDATE_ENDPOINT, createTauriUpdateChecker } from './shell/tauri-update-checker';

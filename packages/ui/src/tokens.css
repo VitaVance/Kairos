@@ -1,5 +1,5 @@
 /* ============================================================================
-   @todolist/ui — design tokens
+   @kairos/ui — design tokens
    ----------------------------------------------------------------------------
    This file is the single source of truth for the *static* theme. Component
    styles in styles.css only ever reference var(--tl-*), so swapping the

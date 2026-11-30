@@ -47,7 +47,7 @@
  * A strict SemVer 2.0 version — `major.minor.patch` plus optional prerelease
  * and build metadata, no leading `v`, no shorthand parts.
  *
- * Stricter than `@todolist/core`'s forgiving `parseVersion()` on purpose:
+ * Stricter than `@kairos/core`'s forgiving `parseVersion()` on purpose:
  * this runs at build time, where a malformed value should stop the build
  * instead of shipping and surfacing as `invalid-version` at runtime. It mirrors
  * `semver::Version::from_str`, which is what Tauri itself validates with.

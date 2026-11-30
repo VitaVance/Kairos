@@ -1,6 +1,6 @@
-import type { LocalDate, Recurrence, Weekday } from '@todolist/core';
-import { dayOfWeek } from '@todolist/core';
-import { currentLanguage, i18n } from '@todolist/ui';
+import type { LocalDate, Recurrence, Weekday } from '@kairos/core';
+import { dayOfWeek } from '@kairos/core';
+import { currentLanguage, i18n } from '@kairos/ui';
 
 /**
  * Presentation helpers for the repeat picker. Pure and framework-free so the

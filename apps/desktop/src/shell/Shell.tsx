@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { CalendarEntry, LocalDate, TaskId } from '@todolist/core';
-import { addDays, daysFromToday, startOfWeek, todayLocal } from '@todolist/core';
+import type { CalendarEntry, LocalDate, TaskId } from '@kairos/core';
+import { addDays, daysFromToday, startOfWeek, todayLocal } from '@kairos/core';
 import {
   DataTransferPanel,
   DayView,
@@ -35,7 +35,7 @@ import {
   useUndo,
   isEditableTarget,
   listLabel,
-} from '@todolist/features';
+} from '@kairos/features';
 import type {
   BackupData,
   CaptureMode,
@@ -45,9 +45,9 @@ import type {
   SlotAnchor,
   UpdateChecker,
   ViewKind,
-} from '@todolist/features';
-import type { ImportService } from '@todolist/core';
-import { i18n, useTranslation } from '@todolist/ui';
+} from '@kairos/features';
+import type { ImportService } from '@kairos/core';
+import { i18n, useTranslation } from '@kairos/ui';
 import { SideRail } from './SideRail';
 import { UpdatePanel } from './UpdatePanel';
 import { TopBar } from './TopBar';

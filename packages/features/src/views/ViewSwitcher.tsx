@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { SegmentedControl, ViewSwitcherPill, useTranslation } from '@todolist/ui';
+import { SegmentedControl, ViewSwitcherPill, useTranslation } from '@kairos/ui';
 
 export type ViewKind = 'quadrant' | 'month' | 'week' | 'day' | 'agenda' | 'year' | 'multi-day' | 'multi-week';
 

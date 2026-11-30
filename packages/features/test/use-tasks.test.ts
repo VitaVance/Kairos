@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { Instant, Task, TaskId } from '@todolist/core';
+import type { Instant, Task, TaskId } from '@kairos/core';
 import { optimisticToggle, redoCompletion, undoCompletion } from '../src/data/useTasks';
 import type { CompletionPort } from '../src/data/useTasks';
 

@@ -270,7 +270,7 @@ jobs:
           fi
           for f in "${files[@]}"; do
             echo "Signing updater artifact: $f (version $version)"
-            pnpm --filter @todolist/desktop exec tauri signer sign \
+            pnpm --filter @kairos/desktop exec tauri signer sign \
               --app-version "$version" "$(pwd)/$f"
           done
 

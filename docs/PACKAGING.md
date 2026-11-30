@@ -110,7 +110,7 @@ bash scripts/build-desktop.sh msi
 
 ```
 apps/desktop/src-tauri/target/release/
-├── todolist.exe                              # 便携版单文件（无安装器，可直接运行/分发）
+├── kairos.exe                              # 便携版单文件（无安装器，可直接运行/分发）
 └── bundle/
     ├── msi/
     │   └── Kairos_0.1.1_x64_zh-CN.msi          # WiX MSI 安装包
@@ -127,7 +127,7 @@ apps/desktop/src-tauri/target/release/
 > 凡是要经由第三方分发渠道的文件名，都不要用非 ASCII。
 >
 > 界面与窗口标题仍然是「清单」，不受影响：窗口标题由 `app.windows[].title` 控制，
-> 与 `productName` 无关。`mainBinaryName` 固定为 `todolist`，
+> 与 `productName` 无关。`mainBinaryName` 固定为 `kairos`，
 > 可执行文件名因此保持 ASCII。
 >
 > **`upgradeCode` 已显式固定。** Tauri 默认从 `productName` 派生该 GUID，
@@ -142,8 +142,8 @@ apps/desktop/src-tauri/target/release/
 
 ```jsonc
 "productName": "Kairos",
-"mainBinaryName": "todolist",            // 可执行文件固定为 todolist.exe
-"identifier": "app.todolist.local",      // 保持不变（影响注册表/数据目录/升级识别）
+"mainBinaryName": "kairos",            // 可执行文件固定为 kairos.exe
+"identifier": "app.kairos.local",      // 保持不变（影响注册表/数据目录/升级识别）
 "bundle": {
   "targets": ["msi", "nsis"],
   "icon": [
@@ -265,16 +265,16 @@ SignPath 后台创建 organization / project / signing policy / artifact configu
 # 1. 生成自签名代码签名证书（仅示例，生产请妥善保管 .pfx 与密码）
 $cert = New-SelfSignedCertificate `
   -Type CodeSigningCert `
-  -Subject "CN=todolist" `
+  -Subject "CN=kairos" `
   -KeyUsage DigitalSignature `
-  -FriendlyName "todolist code signing" `
+  -FriendlyName "kairos code signing" `
   -CertStoreLocation "Cert:\CurrentUser\My"
 
 # 2. 记录指纹（Thumbprint，即配置里的 certificateThumbprint，40 位十六进制）
 $cert.Thumbprint
 
 # 3. 导出为 pfx 备份（可选）
-Export-PfxCertificate -Cert $cert -FilePath .\todolist.pfx -Password (Read-Host -AsSecureString)
+Export-PfxCertificate -Cert $cert -FilePath .\kairos.pfx -Password (Read-Host -AsSecureString)
 ```
 
 上面第 1–2 步等价于一条命令（会用 `New-SelfSignedCertificate` 生成证书、对文件签名、
@@ -283,7 +283,7 @@ Export-PfxCertificate -Cert $cert -FilePath .\todolist.pfx -Password (Read-Host 
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts\sign-desktop.ps1 `
   -Generate `
-  -File apps\desktop\src-tauri\target\release\todolist.exe
+  -File apps\desktop\src-tauri\target\release\kairos.exe
 # 已有证书时用指纹：
 #   ... -Thumbprint <40位HEX> -File <exe|msi|*-setup.exe>
 # 完全离线（不做时间戳）：
@@ -333,9 +333,9 @@ Tauri 会用系统 `signtool.exe` 按指纹查找证书并对 exe / 安装包签
 受信任根，其他内部机器同样导入一次：
 
 ```powershell
-Export-Certificate -Cert (Get-Item Cert:\CurrentUser\My\<指纹>) -FilePath .\todolist-codesign.cer
+Export-Certificate -Cert (Get-Item Cert:\CurrentUser\My\<指纹>) -FilePath .\kairos-codesign.cer
 # 每台内部机器执行一次（当前用户，无需管理员）：
-Import-Certificate -FilePath .\todolist-codesign.cer -CertStoreLocation Cert:\CurrentUser\Root
+Import-Certificate -FilePath .\kairos-codesign.cer -CertStoreLocation Cert:\CurrentUser\Root
 ```
 
 ### 6.5 路线 (c)：购买正式代码签名证书（对外商业发布）
@@ -404,10 +404,10 @@ Azure Trusted Signing、SSL.com eSigner），用 `signCommand` 更灵活。
 更新包必须签名——插件会**在安装前校验签名**，这是公开分发时防篡改的关键。
 
 ```powershell
-npx tauri signer generate -w $HOME\.tauri\todolist.key --password ""
+npx tauri signer generate -w $HOME\.tauri\kairos.key --password ""
 ```
 
-会得到私钥 `todolist.key` 与公钥 `todolist.key.pub`。然后：
+会得到私钥 `kairos.key` 与公钥 `kairos.key.pub`。然后：
 
 1. 把**公钥**内容填进 `apps/desktop/src-tauri/tauri.conf.json` 的
    `plugins.updater.pubkey`（已填好本机生成的这一把）。
@@ -479,7 +479,7 @@ git push origin v0.2.0
 | SmartScreen 拦截 | 安装包未签名 | 见第 6 节；内部可用自签名，开源项目可用 SignPath Foundation，商业分发购买正式证书 |
 | CI 首次构建超时 | 冷编译 Rust 依赖 + 下载工具 | 缓存 `~/.cargo` 与 `apps/desktop/src-tauri/target`；见 `.github/workflows/ci.yml` 的 `desktop` job |
 | **双击 exe 弹出一个黑色命令行窗口，关掉它整个应用就退出了** | 二进制的 PE subsystem 是 `CONSOLE` 而不是 `WINDOWS`。`#![windows_subsystem = "windows"]` 被写在了 `src/lib.rs`——那是**库** crate 的 crate 根，对最终 exe 的 PE 头无效 | 把该属性放进 `src/main.rs`（真正的 binary crate 根）。验证方法见下方「验证 subsystem」 |
-| **安装包明明生成了，`tauri build` 却退出码 1**，日志末尾是 `A public key has been found, but no private key` | `bundle.createUpdaterArtifacts` 已开启，构建除安装包外还要为每个产物生成 `.sig`。没有私钥时 Tauri **先写出安装包、再在签名步骤失败** | 用封装脚本构建（`scripts/build-desktop.{ps1,sh}` 会自动读取 `$HOME/.tauri/todolist.key`），或手动 `export TAURI_SIGNING_PRIVATE_KEY="$(cat ~/.tauri/todolist.key)"`。首次需要 `npx tauri signer generate -w $HOME/.tauri/todolist.key` |
+| **安装包明明生成了，`tauri build` 却退出码 1**，日志末尾是 `A public key has been found, but no private key` | `bundle.createUpdaterArtifacts` 已开启，构建除安装包外还要为每个产物生成 `.sig`。没有私钥时 Tauri **先写出安装包、再在签名步骤失败** | 用封装脚本构建（`scripts/build-desktop.{ps1,sh}` 会自动读取 `$HOME/.tauri/kairos.key`），或手动 `export TAURI_SIGNING_PRIVATE_KEY="$(cat ~/.tauri/kairos.key)"`。首次需要 `npx tauri signer generate -w $HOME/.tauri/kairos.key` |
 
 ---
 
@@ -493,14 +493,14 @@ node -e "
 const b=require('fs').readFileSync(process.argv[1]);
 const pe=b.readUInt32LE(0x3c), opt=pe+24;
 console.log('subsystem=', b.readUInt16LE(opt+0x44), '(2=GUI, 3=CONSOLE)');
-" "apps/desktop/src-tauri/target/release/todolist.exe"
+" "apps/desktop/src-tauri/target/release/kairos.exe"
 ```
 
 必须是 `2`。如果是 `3`，说明 `windows_subsystem` 属性没生效在二进制上。
 
 > 注意 Tauri 打包时会把自己的 binary 重命名成 `mainBinaryName`（本仓库是
-> `todolist.exe`）。**`target/release/todolist-desktop.exe` 才是 cargo 直接产出的**，
-> `todolist.exe` 是打包后的副本——两者都应检查，若不一致说明复制的是旧产物。
+> `kairos.exe`）。**`target/release/kairos-desktop.exe` 才是 cargo 直接产出的**，
+> `kairos.exe` 是打包后的副本——两者都应检查，若不一致说明复制的是旧产物。
 
 ---
 

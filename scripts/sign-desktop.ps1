@@ -23,7 +23,7 @@
 
 .PARAMETER File
   Path to the file to sign. Example:
-  apps\desktop\src-tauri\target\release\todolist.exe
+  apps\desktop\src-tauri\target\release\kairos.exe
 
 .PARAMETER Thumbprint
   Thumbprint (40 hex chars) of an existing code-signing certificate in
@@ -40,7 +40,7 @@
   Pass -TimestampUrl '' to sign without a timestamp (fully offline).
 
 .EXAMPLE
-  powershell -ExecutionPolicy Bypass -File scripts\sign-desktop.ps1 -Generate -File apps\desktop\src-tauri\target\release\todolist.exe
+  powershell -ExecutionPolicy Bypass -File scripts\sign-desktop.ps1 -Generate -File apps\desktop\src-tauri\target\release\kairos.exe
 
 .EXAMPLE
   powershell -ExecutionPolicy Bypass -File scripts\sign-desktop.ps1 -Thumbprint ABCDEF0123456789ABCDEF0123456789ABCDEF01 -File apps\desktop\src-tauri\target\release\bundle\msi\*.msi
@@ -136,9 +136,9 @@ if ([string]::IsNullOrWhiteSpace($normalized) -and $Generate) {
     Write-Host '==> generating a new self-signed code-signing certificate (CurrentUser\My)'
     $newCert = New-SelfSignedCertificate `
         -Type CodeSigningCert `
-        -Subject 'CN=todolist local code signing' `
+        -Subject 'CN=kairos local code signing' `
         -KeyUsage DigitalSignature `
-        -FriendlyName 'todolist local code signing' `
+        -FriendlyName 'kairos local code signing' `
         -CertStoreLocation $store `
         -NotAfter (Get-Date).AddYears(3)
     $normalized = $newCert.Thumbprint.ToUpperInvariant()
@@ -240,7 +240,7 @@ function Test-RootTrusted {
 if ($cert.Subject -eq $cert.Issuer -and -not (Test-RootTrusted $normalized)) {
     Write-Host ''
     Write-Host '==> self-signed cert: adding its public key to Cert:\CurrentUser\Root (current user only)'
-    $cerPath = Join-Path $env:TEMP ("todolist-codesign-{0}.cer" -f $normalized)
+    $cerPath = Join-Path $env:TEMP ("kairos-codesign-{0}.cer" -f $normalized)
     Export-Certificate -Cert $cert -FilePath $cerPath -Type CERT | Out-Null
     Import-Certificate -FilePath $cerPath -CertStoreLocation 'Cert:\CurrentUser\Root' | Out-Null
     Remove-Item -LiteralPath $cerPath -Force -ErrorAction SilentlyContinue

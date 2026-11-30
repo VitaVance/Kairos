@@ -1,5 +1,5 @@
 {
-  "name": "@todolist/features",
+  "name": "@kairos/features",
   "version": "0.3.0",
   "private": true,
   "license": "MIT",
@@ -14,8 +14,8 @@
     "lint": "tsc --noEmit"
   },
   "dependencies": {
-    "@todolist/core": "workspace:*",
-    "@todolist/ui": "workspace:*"
+    "@kairos/core": "workspace:*",
+    "@kairos/ui": "workspace:*"
   },
   "peerDependencies": {
     "react": "^19.0.0",

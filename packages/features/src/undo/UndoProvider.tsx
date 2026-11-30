@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import type { FocusEvent as ReactFocusEvent, ReactNode } from 'react';
-import { Button, useTranslation } from '@todolist/ui';
+import { Button, useTranslation } from '@kairos/ui';
 import { useBumpRevision } from '../services';
 import { DEFAULT_UNDO_LIMIT, createUndoStack } from './undo-stack';
 import type { UndoCommand, UndoStack } from './undo-stack';

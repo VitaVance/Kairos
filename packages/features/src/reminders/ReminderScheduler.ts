@@ -1,5 +1,5 @@
-import type { CalendarEvent, DuePeriod, Instant, LocalDate, Task } from '@todolist/core';
-import { duePrecisionOf, endOfDay, instantAtLocal } from '@todolist/core';
+import type { CalendarEvent, DuePeriod, Instant, LocalDate, Task } from '@kairos/core';
+import { duePrecisionOf, endOfDay, instantAtLocal } from '@kairos/core';
 
 /**
  * Reminder scheduling — pure, framework-free, and clock-free.

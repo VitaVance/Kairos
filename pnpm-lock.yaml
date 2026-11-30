@@ -20,6 +20,18 @@ importers:
 
   apps/desktop:
     dependencies:
+      '@kairos/adapters':
+        specifier: workspace:*
+        version: link:../../packages/adapters
+      '@kairos/core':
+        specifier: workspace:*
+        version: link:../../packages/core
+      '@kairos/features':
+        specifier: workspace:*
+        version: link:../../packages/features
+      '@kairos/ui':
+        specifier: workspace:*
+        version: link:../../packages/ui
       '@tauri-apps/api':
         specifier: ^2.12.5
         version: 2.12.5
@@ -35,18 +47,6 @@ importers:
       '@tauri-apps/plugin-updater':
         specifier: ^2.14.1
         version: 2.14.1
-      '@todolist/adapters':
-        specifier: workspace:*
-        version: link:../../packages/adapters
-      '@todolist/core':
-        specifier: workspace:*
-        version: link:../../packages/core
-      '@todolist/features':
-        specifier: workspace:*
-        version: link:../../packages/features
-      '@todolist/ui':
-        specifier: workspace:*
-        version: link:../../packages/ui
       react:
         specifier: ^19.2.0
         version: 19.3.1
@@ -81,10 +81,10 @@ importers:
 
   apps/mobile:
     dependencies:
-      '@todolist/core':
+      '@kairos/core':
         specifier: workspace:*
         version: link:../../packages/core
-      '@todolist/features':
+      '@kairos/features':
         specifier: workspace:*
         version: link:../../packages/features
     devDependencies:
@@ -94,7 +94,7 @@ importers:
 
   packages/adapters:
     dependencies:
-      '@todolist/core':
+      '@kairos/core':
         specifier: workspace:*
         version: link:../core
     devDependencies:
@@ -120,10 +120,10 @@ importers:
 
   packages/features:
     dependencies:
-      '@todolist/core':
+      '@kairos/core':
         specifier: workspace:*
         version: link:../core
-      '@todolist/ui':
+      '@kairos/ui':
         specifier: workspace:*
         version: link:../ui
     devDependencies:
