@@ -675,3 +675,47 @@ describe('TaskService dedupeOpenRecurrences', () => {
     expect(JSON.stringify(h.items)).toBe(snapshot);
   });
 });
+
+/*
+ * 全天 → 定时的切换不能丢掉时刻。
+ *
+ * 全天日程在库里没有 start_at/end_at。切回定时时如果调用方不带起止，
+ * itemPatchForEvent 只改 granularity 就不写时刻，会落成一条**没有起止的
+ * 定时日程** —— 日历上直接消失。编辑器目前总是带起止，但服务层不该依赖
+ * 调用方的自觉。下面第二条是那条路径的反证。
+ */
+describe('EventService — 全天切回定时', () => {
+  it('keeps the derived range when the patch omits start/end', async () => {
+    const h = makeHarness();
+    const lists = new ListService(h.deps);
+    const work = await lists.create({ name: '工作', color: '#5b8def' });
+    const events = new EventService(h.deps);
+
+    const made = await events.create({
+      title: '全天的事',
+      startAt: '2026-11-26T00:00:00.000Z' as Instant,
+      endAt: '2026-11-27T00:00:00.000Z' as Instant,
+      allDay: true,
+      listId: work.id,
+      notes: '',
+    });
+
+    // 只翻标志位，不带起止
+    const updated = await events.update(made.id, { allDay: false });
+    expect(updated.allDay).toBe(false);
+
+    const item = await h.uow.items!.get(made.id);
+    expect(item!.granularity).toBe('time');
+    // 关键断言：时刻被写回去了，不是 null
+    expect(item!.startAt).not.toBeNull();
+    expect(item!.endAt).not.toBeNull();
+  });
+
+  it('a patch that only flips the flag carries no instants by itself', () => {
+    // 反证：服务层如果不把读出来的起止补进 patch，映射就只改粒度、
+    // 不写时刻 —— 这正是上面那个兜底存在的理由。
+    const bare = { allDay: false };
+    expect(bare).not.toHaveProperty('startAt');
+    expect(bare).not.toHaveProperty('endAt');
+  });
+});

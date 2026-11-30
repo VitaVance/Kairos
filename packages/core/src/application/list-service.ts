@@ -143,7 +143,19 @@ export class EventService {
         throw new EventValidationError('结束时间必须晚于开始时间');
       }
     }
-    const item = await this.items().update(id, itemPatchForEvent(patch), this.deps.clock.now());
+    /*
+     * 从全天切回定时时，必须把**读出来的**起止写回去。
+     *
+     * 全天日程在库里没有 start_at/end_at（它们由 due_date 派生）。若调用方
+     * 只传 `{ allDay: false }` 不传起止，itemPatchForEvent 会把 granularity
+     * 改成 'time' 却不写任何时刻 —— 落成一条**没有起止的定时日程**，日历上
+     * 直接消失。编辑器目前总是带起止，但服务层不该依赖调用方的自觉。
+     */
+    const turningTimed = current.allDay && patch.allDay === false;
+    const effectivePatch = turningTimed
+      ? { ...patch, startAt: patch.startAt ?? current.startAt, endAt: patch.endAt ?? current.endAt }
+      : patch;
+    const item = await this.items().update(id, itemPatchForEvent(effectivePatch), this.deps.clock.now());
     return eventFromItem(item);
   }
 
