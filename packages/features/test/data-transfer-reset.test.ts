@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { i18n, initI18n } from '@kairos/ui';
-import { resetCopy, resetLossLine } from '../src/data/DataTransferPanel';
+import { panelOwnsCancel, resetCopy, resetLossLine } from '../src/data/DataTransferPanel';
 
 /**
  * The reset button deletes every row, so its wording is a correctness concern,
@@ -50,5 +50,32 @@ describe('reset copy', () => {
     // Plural forms come from the catalog, not string concatenation.
     const one = resetLossLine(tEn(), { tasks: 1, lists: 1, events: 1 });
     expect(one).toContain('1 task · 1 list · 1 event');
+  });
+});
+
+describe('panelOwnsCancel', () => {
+  // The freeze this guards: the destructive confirmations are DOM children of
+  // the panel's <dialog>, and React's `cancel` bubbles. Handling a confirm's
+  // Esc as "close the panel" hides the still-`showModal()` confirm inside a
+  // `display: none` ancestor — a 0×0 modal that leaves the whole document
+  // inert. The window's native title bar keeps working, the content does not.
+  const panel = { tag: 'dialog', cls: 'dt-panel' };
+  const confirm = { tag: 'dialog', cls: 'dt-reset-dialog' };
+
+  it('acts when the Esc came from the panel itself', () => {
+    expect(panelOwnsCancel(panel, panel)).toBe(true);
+  });
+
+  it('ignores an Esc that bubbled up from a nested confirmation', () => {
+    expect(panelOwnsCancel(confirm, panel)).toBe(false);
+  });
+
+  it('ignores an Esc from a descendant of the panel (inner control)', () => {
+    expect(panelOwnsCancel({ tag: 'button' }, panel)).toBe(false);
+  });
+
+  it('is false when there is no target (never close on a malformed event)', () => {
+    expect(panelOwnsCancel(null, panel)).toBe(false);
+    expect(panelOwnsCancel(undefined, panel)).toBe(false);
   });
 });

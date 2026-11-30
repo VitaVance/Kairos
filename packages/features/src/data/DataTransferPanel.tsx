@@ -144,6 +144,22 @@ export function resetOutcome(ok: boolean): ResetOutcome {
   return ok ? RESET_SUCCEEDED : RESET_FAILED;
 }
 
+/**
+ * Whether an Esc on `target` should close the panel.
+ *
+ * The destructive confirmations are DOM children of the panel's `<dialog>`, so
+ * with React's bubbling `cancel` this handler also runs for Esc pressed inside
+ * a confirm. Treating that as "close the panel" buries the still-`showModal()`
+ * confirm inside a `display: none` ancestor — a 0×0 modal that keeps the whole
+ * document `inert`, i.e. the window looks alive (the native title bar works)
+ * while nothing inside it responds.
+ *
+ * So: act only when the event started on the panel itself.
+ */
+export function panelOwnsCancel(target: unknown, panel: unknown): boolean {
+  return target !== null && target === panel;
+}
+
 // ---------------------------------------------------------------------------
 // Live dataset
 // ---------------------------------------------------------------------------
@@ -450,6 +466,17 @@ export function DataTransferPanel({ open, onClose, onApply, onReset }: DataTrans
         // Esc: close through the parent so `open` stays the single source of
         // truth; the effect above then calls `close()` and focus returns to
         // the element that opened the panel.
+        //
+        // Only when the panel *itself* is the top layer, though. React's
+        // `cancel` is a bubbling event, and the destructive confirmations below
+        // are DOM children of this `<dialog>` — so Esc on the confirm reaches
+        // this handler too, with `target` set to the confirm. Closing the panel
+        // then buries the confirm inside a `display: none` ancestor while it is
+        // still `showModal()`: a 0×0 dialog that keeps the whole document
+        // inert. That is the freeze where the native title bar still works but
+        // nothing inside the window responds. The confirm closes itself; leave
+        // this handler to the panel's own Esc.
+        if (!panelOwnsCancel(e.target, e.currentTarget)) return;
         e.preventDefault();
         onClose();
       }}
