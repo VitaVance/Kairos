@@ -1,4 +1,4 @@
-import { compareTasks, daysFromToday, quadrantOf } from '../domain/task.js';
+import { compareTasks, daysFromToday } from '../domain/task.js';
 import type { Recurrence } from '../domain/recurrence.js';
 import { isValidRecurrence, nextOccurrence, previousOccurrence } from '../domain/recurrence.js';
 import type {
@@ -79,10 +79,6 @@ export class TaskService {
     // 看板与清单只读「意图」：占用（日程）属于日历，不属于看板（ADR 0006 §2.3）。
     const items = await this.items().list({ blocksTime: false });
     return items.map(taskFromItem).sort(compareTasks);
-  }
-
-  async listByQuadrant(quadrant: Quadrant): Promise<readonly Task[]> {
-    return (await this.listAll()).filter((t) => quadrantOf(t) === quadrant);
   }
 
   async createInbox(title: string, listId: ListId): Promise<Task> {

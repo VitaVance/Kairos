@@ -118,4 +118,49 @@ describe('heatByDay', () => {
     expect(heat.get(localDateKey('2026-06-01T09:00:00.000Z'))).toBe(12);
     expect(heatStep(12)).toBe(MAX_HEAT);
   });
+
+  /*
+   * 跨天条目在它占到的**每一天**都贡献热度。
+   *
+   * 原来只按 startAt 计数：一条 12-03 22:00 → 12-04 10:00 的日程，12-04
+   * 那格是空的 —— 可那天上午明明被它占着。热力图问的是「这天忙不忙」，
+   * 答案不能漏掉第二天。这与日历格的分桶是同一条规则（`entryDaySpan`）。
+   */
+  it('heats every day a multi-day entry occupies, not just its start day', () => {
+    // 只给 endAt，没有 allDay 字段，走的是同一个分支。
+    const heat = heatByDay(
+      [
+        {
+          startAt: '2026-12-03T14:00:00.000Z' as const, // 12-03 22:00 +08
+          endAt: '2026-12-04T02:00:00.000Z' as const, // 12-04 10:00 +08
+        },
+      ],
+      2026,
+      'Asia/Shanghai',
+    );
+    expect(heat.get('2026-12-03')).toBe(1);
+    expect(heat.get('2026-12-04')).toBe(1);
+  });
+
+  it('does not double-count a same-day entry across the day boundary', () => {
+    // 10:00 → 次日 00:00（排他）只占一天。
+    const heat = heatByDay(
+      [
+        {
+          startAt: '2026-12-03T02:00:00.000Z' as const, // 10:00
+          endAt: '2026-12-03T16:00:00.000Z' as const, // 次日 00:00
+        },
+      ],
+      2026,
+      'Asia/Shanghai',
+    );
+    expect(heat.get('2026-12-03')).toBe(1);
+    expect(heat.has('2026-12-04')).toBe(false);
+  });
+
+  it('an entry with no endAt still counts only its start day', () => {
+    // 老调用点只传 startAt（测试里就是），不能因此炸掉或把它算到无穷远。
+    const heat = heatByDay([{ startAt: '2026-06-01T09:00:00.000Z' }], 2026);
+    expect(heat.get(localDateKey('2026-06-01T09:00:00.000Z'))).toBe(1);
+  });
 });

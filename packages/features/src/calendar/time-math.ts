@@ -308,13 +308,14 @@ export interface EntryDaySpan {
  * 不在这里循环展开 —— `eachOccupiedDay` 负责那一步，因为它需要上界。
  */
 export function entryDaySpan(
-  entry: Pick<CalendarEntry, 'startAt' | 'endAt'>,
+  entry: { readonly startAt: string; readonly endAt: string },
+  timeZone: string = APP_TIME_ZONE,
 ): EntryDaySpan {
-  const first = localDateKey(entry.startAt) as LocalDate;
+  const first = localDateKey(entry.startAt, timeZone) as LocalDate;
   const endMs = Date.parse(entry.endAt);
   const lastMs = endMs - 1;
   const last = Number.isFinite(lastMs)
-    ? (localDateKey(new Date(lastMs).toISOString()) as LocalDate)
+    ? (localDateKey(new Date(lastMs).toISOString(), timeZone) as LocalDate)
     : first;
   return { first, last: last < first ? first : last };
 }
@@ -334,6 +335,41 @@ export function eachOccupiedDay(span: EntryDaySpan, limit = 400): LocalDate[] {
     day = addDays(day, 1);
   }
   return days;
+}
+
+export interface AgendaItem {
+  readonly entry: CalendarEntry;
+  /** 这一段是不是条目在**本行（这一天）**的第一段，即条目的起始日。 */
+  readonly first: boolean;
+}
+
+/**
+ * 日程视图按「占用的每一天」分桶。
+ *
+ * 原来只认 `startAt` 的那一天：一条 12-03 22:00 → 12-04 10:00 的日程，
+ * 12-04 那天的议程里根本没有它 —— 而那天上午确实被它占着。查询层
+ * （`entriesBetween`）早按重叠语义把它返回了，是这一层把它丢了。
+ *
+ * 分桶规则和日历格共用 `eachOccupiedDay` / `entryDaySpan`，不在这里另写
+ * 日期算术。行内顺序按 `startAt` 排；跨天条目在各行保持同一个起点排序。
+ */
+export function bucketAgendaByDay(
+  entries: readonly CalendarEntry[],
+  timeZone: string = APP_TIME_ZONE,
+): Map<string, AgendaItem[]> {
+  const map = new Map<string, AgendaItem[]>();
+  for (const entry of entries) {
+    const span = entryDaySpan(entry, timeZone);
+    for (const day of eachOccupiedDay(span)) {
+      const list = map.get(day) ?? [];
+      list.push({ entry, first: day === span.first });
+      map.set(day, list);
+    }
+  }
+  for (const list of map.values()) {
+    list.sort((a, b) => Date.parse(a.entry.startAt) - Date.parse(b.entry.startAt));
+  }
+  return map;
 }
 
 export interface DaySegment {

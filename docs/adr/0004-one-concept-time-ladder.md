@@ -37,7 +37,7 @@
 ### 1. 一个概念
 
 用户可见的只有「一件事」。没有任务/日程之分，捕获时不选类型，详情面板只有一个，
-日历上点开任何一格都是同一个地方。存储层面的合并见 ADR 0005（待写）。
+日历上点开任何一格都是同一个地方。存储层面的合并见 ADR 0008。
 
 ### 2. 四个词，五种形状（v2 · 依据用户两次修正重写）
 
@@ -162,7 +162,7 @@ v1 写的是「六档精度」（none/month/week/day/period/time）。那是错�
   已完成的照样计数，因为热力图问的是「这天你忙不忙」，不是「这天还剩什么」。
   这样月历（只看未来）与热力图（看密度）各答各的问题，不再互相矛盾。
 
-  现在的实现是：`heatByDay()`（`calendar/year-math.ts:104-117`）对传入的每条无差别计数，
+  现在的实现是：`heatByDay()`（`calendar/year-math.ts`）对传入的每条无差别计数，
   而 `data` 来自 `CalendarService.entriesBetween()`，含已完成——所以热力图数的是
   「安排了多少」，不是「干了多少」。
 
@@ -253,7 +253,7 @@ v1 写的是「六档精度」（none/month/week/day/period/time）。那是错�
 
 ## 实施注记
 
-- 迁移与新档位的实现见后续 ADR（0005）。
+- 迁移与新档位的实现见 ADR 0008（一张表，一个概念）。
 - `docs/DESIGN-LANGUAGE.md` §2.4 的象限词汇是本决策的颜色依据，不新增色板。
 - 本 ADR 不涉及视觉稿；视觉见 `design/proposals/H-time-precision.html`（阶梯）、
   `design/proposals/I-matrix-globally.html`（矩阵）、`design/proposals/J-one-item-model.html`（模型），

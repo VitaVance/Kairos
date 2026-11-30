@@ -628,7 +628,9 @@ function ShellBody({
               onOpenEntry={openEntry}
             />
           )}
-          {view === 'agenda' && <TimelineView cursor={cursor} today={today} />}
+          {view === 'agenda' && (
+            <TimelineView cursor={cursor} today={today} onOpenEntry={openEntry} />
+          )}
           {view === 'multi-day' && (
             <MultiDayView
               cursor={cursor}

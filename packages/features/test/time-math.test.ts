@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import type { Instant, LocalDate } from '@todolist/core';
+import type { CalendarEntry, Instant, LocalDate } from '@todolist/core';
 import { initI18n } from '@todolist/ui';
 import {
   MINUTES_PER_DAY,
   SNAP_MINUTES,
+  bucketAgendaByDay,
   daySegments,
   eachOccupiedDay,
   entryDaySpan,
@@ -467,6 +468,92 @@ describe('daySegments — 跨天条目按列切段', () => {
       endAt: '2026-11-26T06:01:00.000Z' as Instant,
     });
     expect(segs[0]!.end - segs[0]!.start).toBeGreaterThanOrEqual(15);
+  });
+});
+
+/*
+ * 日程视图（TimelineView）的分桶。
+ *
+ * 上面那组测的是「块在某一列里占几分到几分」，这组测的是另一件事：
+ * 一个条目应当**出现在哪几天的议程里**。上一轮补跨天时漏了日程视图
+ * 和年视图，就是漏在这条上 —— 切段函数早就对，视图根本没调它。
+ *
+ * 每个用例断言的是「第二天那行里有它」，而不是「函数返回了两个 key」：
+ * 视图若退回只按 startAt 分桶，这里必须变红。
+ */
+describe('bucketAgendaByDay — 日程视图按占用的每一天分桶', () => {
+  const entry = (over: Partial<CalendarEntry> & { id: string }): CalendarEntry =>
+    ({
+      source: 'event',
+      title: over.id,
+      startAt: '2026-11-26T14:00:00.000Z' as Instant, // 11-26 22:00 +08
+      endAt: '2026-11-27T02:00:00.000Z' as Instant, // 11-27 10:00 +08
+      allDay: false,
+      color: '#000',
+      done: false,
+      ...over,
+    }) as CalendarEntry;
+
+  it('puts an overnight event on both days, in order', () => {
+    const byDay = bucketAgendaByDay([entry({ id: 'a' })], 'Asia/Shanghai');
+    expect(byDay.get('2026-11-26')?.map((i) => i.entry.id)).toEqual(['a']);
+    expect(byDay.get('2026-11-27')?.map((i) => i.entry.id)).toEqual(['a']);
+  });
+
+  it('marks only the start day as first, so the tail renders as a continuation', () => {
+    const byDay = bucketAgendaByDay([entry({ id: 'a' })], 'Asia/Shanghai');
+    expect(byDay.get('2026-11-26')?.[0]?.first).toBe(true);
+    expect(byDay.get('2026-11-27')?.[0]?.first).toBe(false);
+  });
+
+  it('a same-day entry appears on exactly one day', () => {
+    const byDay = bucketAgendaByDay(
+      [
+        entry({
+          id: 'b',
+          startAt: '2026-11-26T06:00:00.000Z' as Instant, // 14:00
+          endAt: '2026-11-26T07:00:00.000Z' as Instant, // 15:00
+        }),
+      ],
+      'Asia/Shanghai',
+    );
+    expect([...byDay.keys()]).toEqual(['2026-11-26']);
+  });
+
+  it('does not leak a midnight-ending entry into the next day', () => {
+    const byDay = bucketAgendaByDay(
+      [
+        entry({
+          id: 'c',
+          startAt: '2026-11-26T02:00:00.000Z' as Instant, // 10:00
+          endAt: '2026-11-26T16:00:00.000Z' as Instant, // 次日 00:00（排他）
+        }),
+      ],
+      'Asia/Shanghai',
+    );
+    expect([...byDay.keys()]).toEqual(['2026-11-26']);
+  });
+
+  it('keeps entries on a day sorted by their start instant', () => {
+    const byDay = bucketAgendaByDay(
+      [
+        entry({
+          id: 'late',
+          startAt: '2026-11-26T10:00:00.000Z' as Instant, // 18:00, single day
+          endAt: '2026-11-26T11:00:00.000Z' as Instant,
+        }),
+        entry({
+          id: 'overnight', // starts 22:00 the same day
+          startAt: '2026-11-26T14:00:00.000Z' as Instant,
+          endAt: '2026-11-27T02:00:00.000Z' as Instant,
+        }),
+      ],
+      'Asia/Shanghai',
+    );
+    expect(byDay.get('2026-11-26')?.map((i) => i.entry.id)).toEqual(['late', 'overnight']);
+    // 次日只有跨天那条，且是续段
+    expect(byDay.get('2026-11-27')?.map((i) => i.entry.id)).toEqual(['overnight']);
+    expect(byDay.get('2026-11-27')?.[0]?.first).toBe(false);
   });
 });
 

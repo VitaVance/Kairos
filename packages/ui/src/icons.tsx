@@ -103,12 +103,6 @@ export const PlusIcon = (p: IconProps) => (
   </Svg>
 );
 
-export const CheckIcon = (p: IconProps) => (
-  <Svg {...p}>
-    <path d="M20 6 9 17l-5-5" />
-  </Svg>
-);
-
 export const RefreshIcon = (p: IconProps) => (
   <Svg {...p}>
     <path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8" />
@@ -165,8 +159,8 @@ export const TimePeriodIcon = (p: IconProps) => (
   </Svg>
 );
 
-/** 「几点」— one moment: a clock. */
-export const TimeClockIcon = ClockIcon;
+// 「几点」这一档就是 `ClockIcon`（上面 Status & metadata 那一节），阶梯直接
+// 复用，不再导出别名 —— 曾有一个 `TimeClockIcon = ClockIcon`，零消费者。
 
 /** 「不限」— no time: a bare rule, no container. */
 export const TimeNoneIcon = (p: IconProps) => (

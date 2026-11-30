@@ -1,7 +1,7 @@
 /** Pure helpers for the year overview — no DOM, no React, unit-tested. */
 import type { LocalDate } from '@todolist/core';
 import { addDays, startOfWeek } from '@todolist/core';
-import { localDateKey } from './time-math.js';
+import { eachOccupiedDay, entryDaySpan, localDateKey } from './time-math.js';
 
 export interface MonthCell {
   date: LocalDate;
@@ -97,21 +97,34 @@ export function heatStep(count: number): number {
  * looks up by slicing or by a grid cell's date, and branding the key only
  * forces awkward casts at both the read and the test site.
  *
- * `startAt` is a UTC instant, so the bucket key comes from `localDateKey`, not
- * `slice(0, 10)` — otherwise an all-day item on Jan 1 or a late-evening event
- * lands a day (and possibly a year) early for machines east of UTC.
+ * 一个条目在它**占到的每一天**各计一次，不是只算起始日。一条
+ * 12-03 22:00 → 12-04 10:00 的日程，12-04 那格原来永远是空的 —— 可那天
+ * 上午明明被它占着。热力图问的是「这天忙不忙」，答案不能漏掉第二天。
+ *
+ * 边界与日历格同源：走 `entryDaySpan`（`endAt` 排他，减 1ms），所以
+ * 正好在零点结束的条目不会漏进次日，起止倒挂的坏数据收敛成单日。
+ * 没有 `endAt` 的调用点（老测试、只关心起始日的场景）退回只看起始日。
+ *
+ * `startAt` 是 UTC 瞬时，所以桶键必须用 `localDateKey`，不能用 `slice(0,10)`
+ * ——否则东八区里一条 1 月 1 日的全天条目会落到前一年。
  */
 export function heatByDay(
-  entries: readonly { startAt: string }[],
+  entries: readonly { startAt: string; endAt?: string }[],
   year: number,
   timeZone?: string,
 ): Map<string, number> {
   const yearPrefix = `${year}-`;
   const counts = new Map<string, number>();
   for (const entry of entries) {
-    const day = localDateKey(entry.startAt, timeZone);
-    if (!day.startsWith(yearPrefix)) continue;
-    counts.set(day, (counts.get(day) ?? 0) + 1);
+    const { startAt, endAt } = entry;
+    const days =
+      endAt === undefined
+        ? [localDateKey(startAt, timeZone)]
+        : eachOccupiedDay(entryDaySpan({ startAt, endAt }, timeZone));
+    for (const day of days) {
+      if (!day.startsWith(yearPrefix)) continue;
+      counts.set(day, (counts.get(day) ?? 0) + 1);
+    }
   }
   return counts;
 }

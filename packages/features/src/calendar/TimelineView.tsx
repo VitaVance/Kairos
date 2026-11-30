@@ -3,13 +3,25 @@ import type { CalendarEntry, LocalDate } from '@todolist/core';
 import { addDays, eachDay, startOfWeek } from '@todolist/core';
 import { useTranslation } from '@todolist/ui';
 import { useRangeEntries } from '../data/useCalendarEntries';
-import { entryTimeLabel, localDateKey, weekdayLabels } from './time-math';
+import {
+  bucketAgendaByDay,
+  daySegments,
+  entryTimeLabel,
+  formatMinuteRangeBlock,
+  formatMinutes,
+  weekdayLabels,
+} from './time-math';
 
 export interface TimelineViewProps {
   cursor: LocalDate;
   today: LocalDate;
   /** How many days from the week start to show. */
   span?: number;
+  /**
+   * 点开某一条。别的日历视图都收这个回调；日程视图原来漏了，于是块带
+   * `:hover` 却什么都不做 —— 看起来能点、点了没反应，比不可点更糟。
+   */
+  onOpenEntry?: (entry: CalendarEntry) => void;
 }
 
 /**
@@ -22,7 +34,7 @@ export interface TimelineViewProps {
  * which is what makes a block editable-looking at 40px tall; a single-line
  * strip read as a list row instead of an appointment.
  */
-export function TimelineView({ cursor, today, span = 7 }: TimelineViewProps) {
+export function TimelineView({ cursor, today, span = 7, onOpenEntry }: TimelineViewProps) {
   const { t } = useTranslation('calendar');
   // Monday-first, locale-derived; the index `i` matches `eachDay` from a week start.
   const weekdays = weekdayLabels('short');
@@ -30,19 +42,9 @@ export function TimelineView({ cursor, today, span = 7 }: TimelineViewProps) {
   const days = useMemo(() => eachDay(start, addDays(start, span - 1)), [start, span]);
   const { data, loading, error } = useRangeEntries(start, addDays(start, span - 1));
 
-  const byDay = useMemo(() => {
-    const map = new Map<string, CalendarEntry[]>();
-    for (const entry of data ?? []) {
-      const key = localDateKey(entry.startAt);
-      const bucket = map.get(key);
-      if (bucket) bucket.push(entry);
-      else map.set(key, [entry]);
-    }
-    for (const list of map.values()) {
-      list.sort((a, b) => Date.parse(a.startAt) - Date.parse(b.startAt));
-    }
-    return map;
-  }, [data]);
+  // 按「占用的每一天」分桶，和日历格同一条规则（`bucketAgendaByDay`）。
+  // 原来只认 startAt：12-03 22:00 → 12-04 10:00 的日程，12-04 那行是空的。
+  const byDay = useMemo(() => bucketAgendaByDay(data ?? []), [data]);
 
   return (
     <div className="tv">
@@ -77,22 +79,51 @@ export function TimelineView({ cursor, today, span = 7 }: TimelineViewProps) {
               <p className="tv__empty">{t('empty')}</p>
             ) : (
               <ol className="tv__list">
-                {entries.map((e) => {
-                  // Gutter: the start time alone, so the column reads as a
-                  // timetable down the whole day. The full range lives inside
-                  // the block, which is where a reader looks for "how long".
-                  const label = entryTimeLabel(e);
-                  const start = label.includes(' - ') ? label.split(' - ')[0]! : label;
+                {entries.map(({ entry: e, first }) => {
+                  // 跨天条目在**非首日**那行要按「本行这一段」说话：一条
+                  // 12-03 22:00 → 12-04 10:00 的日程，12-04 那行占的是
+                  // 00:00–10:00，照搬总起止会写「22:00 - 10:00」，两头都不对。
+                  // 切段规则与日历格共用 `daySegments`，不在这一层另写算术。
+                  //
+                  // 全天 / 半天条目直接走 `entryTimeLabel`（「全天」「上午」）：
+                  // 它们不是时间轴上的段，没有「本行几分到几分」可言。
+                  const seg = e.allDay
+                    ? undefined
+                    : daySegments(e).find((s) => s.day === day);
+                  const label = seg
+                    ? formatMinuteRangeBlock(seg.start, seg.end)
+                    : entryTimeLabel(e);
+                  // Gutter：只放起点，让整列读成一张时刻表。续段那行留白 ——
+                  // 「22:00」属于前一天，重写在今天会像又开了一场。
+                  const gutter = seg
+                    ? formatMinutes(seg.start)
+                    : (label.includes(' - ') ? label.split(' - ')[0]! : label);
                   return (
-                    <li className="tv__item" key={`${e.source}-${e.id}`}>
+                    <li
+                      className={`tv__item${first ? '' : ' tv__item--cont'}`}
+                      key={`${e.source}-${e.id}`}
+                    >
                       <time className="tv__time" dateTime={e.startAt}>
                         <span className="tl-visually-hidden">{label}</span>
-                        <span aria-hidden="true">{start}</span>
+                        <span aria-hidden="true">{first ? gutter : ''}</span>
                       </time>
                       <span className="tv__axis" aria-hidden="true" />
                       <div
-                        className={`tv__event${e.done ? ' tv__event--done' : ''}`}
+                        className={`tv__event${e.done ? ' tv__event--done' : ''}${first ? '' : ' tv__event--cont'}`}
                         style={{ ['--chip-color' as string]: e.color }}
+                        role={onOpenEntry ? 'button' : undefined}
+                        tabIndex={onOpenEntry ? 0 : undefined}
+                        onClick={onOpenEntry ? () => onOpenEntry(e) : undefined}
+                        onKeyDown={
+                          onOpenEntry
+                            ? (ev) => {
+                                if (ev.key === 'Enter' || ev.key === ' ') {
+                                  ev.preventDefault();
+                                  onOpenEntry(e);
+                                }
+                              }
+                            : undefined
+                        }
                       >
                         <span className="tv__event-time">{label}</span>
                         <span className="tv__event-title">{e.title}</span>

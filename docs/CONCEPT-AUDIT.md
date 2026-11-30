@@ -496,7 +496,7 @@ Ctrl+N 建任务，也没日期。**四个入口，四种能力，没有一个�
 
 - `packages/core/src/application/calendar-service.ts:34-38`（`tasks.list()` 不过滤 status）
 - `packages/core/src/domain/calendar.ts:52-71`（`taskToEntry` 保留 `done: true`）
-- `packages/features/src/calendar/year-math.ts:104-116`（`heatByDay` 数所有条目）
+- `packages/features/src/calendar/year-math.ts`（`heatByDay` 数所有条目）
 
 **场景**：三月的年视图。
 
