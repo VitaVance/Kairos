@@ -317,7 +317,7 @@ export function MultiDayView({
                       >
                         <Chip
                           title={b.entry.title}
-                          time={formatMinuteRangeBlock(b.start, b.end)}
+                          time={formatMinuteRangeBlock(b.start + dayStartMin, b.end + dayStartMin)}
                           color={b.entry.color}
                           done={b.entry.done}
                           allDay={b.entry.allDay}

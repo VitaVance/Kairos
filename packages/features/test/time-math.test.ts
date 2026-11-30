@@ -489,3 +489,25 @@ describe('formatMinuteRangeBlock — 块内标签的破折号', () => {
     expect(formatMinuteRangeBlock(0, 10 * 60)).toBe('00:00 - 10:00');
   });
 });
+
+/*
+ * 块标签的两个易错点。
+ *
+ * 1) 一段跑到当天结束的条目，end 会被算成 1440。直接格式化得到「24:00」——
+ *    那不是钟面读数，看起来像第二天零点，而这一块明明在当天。
+ * 2) 视图里的 start/end 是**相对可见起点**的偏移，不是绝对分钟；调用方
+ *    必须加回 dayStartHour*60。这一条只能在视图里保证，这里锁住格式化本身。
+ */
+describe('formatMinuteRangeBlock — 跨天切段的读数', () => {
+  it('clamps a segment that runs to end of day to 23:59, not 24:00', () => {
+    expect(formatMinuteRangeBlock(22 * 60, 24 * 60)).toBe('22:00 - 23:59');
+  });
+
+  it('a tail segment reads from midnight to its end', () => {
+    expect(formatMinuteRangeBlock(0, 10 * 60)).toBe('00:00 - 10:00');
+  });
+
+  it('a plain same-day segment is unchanged', () => {
+    expect(formatMinuteRangeBlock(14 * 60, 15 * 60)).toBe('14:00 - 15:00');
+  });
+});

@@ -251,7 +251,13 @@ export function formatMinuteRange(startMin: number, endMin: number): string {
  * 位置上 —— 所以这里给块用一条与之对齐的入口，而不是让调用点各自 replace。
  */
 export function formatMinuteRangeBlock(startMin: number, endMin: number): string {
-  return `${formatMinutes(startMin)} - ${formatMinutes(endMin)}`;
+  /*
+    一天的最后一分钟是 24:00 之前。一段跑到当天结束的条目会算出 1440，
+    `formatMinutes` 会诚实地写成「24:00」—— 那不是钟面上的读数，读起来像
+    第二天零点，而这一块明明在当天。钳到 23:59。
+  */
+  const clamp = (m: number) => Math.min(m, MINUTES_PER_DAY - 1);
+  return `${formatMinutes(clamp(startMin))} - ${formatMinutes(clamp(endMin))}`;
 }
 
 /** Short time range, e.g. "8:00 - 9:00". */

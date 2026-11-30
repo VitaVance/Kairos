@@ -397,7 +397,7 @@ export function WeekView({
                         里占的是 00:00–10:00；照搬总起止会在两列都写
                         「22:00 - 10:00」，两个都不对。
                       */
-                      time={formatMinuteRangeBlock(b.start, b.end)}
+                      time={formatMinuteRangeBlock(b.start + dayStartMin, b.end + dayStartMin)}
                       color={b.entry.color}
                       done={b.entry.done}
                       granularity={b.entry.granularity ?? 'time'}
