@@ -139,6 +139,7 @@ export function MonthView({ cursor, today, onDayClick, onOpenDay, onCreateAt, on
                         color={e.color}
                         done={e.done}
                         allDay={e.allDay}
+                        granularity={e.granularity}
                         {...(onOpenEntry ? { onClick: () => onOpenEntry(e) } : {})}
                       />
                     ))}

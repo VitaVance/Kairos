@@ -1,5 +1,6 @@
 import type { CalendarEntry, CalendarEvent, Instant, Task, TaskList } from './types.js';
 import { endOfDay } from '../shared/date.js';
+import { duePrecisionOf } from './task.js';
 
 /** Inclusive start, exclusive end range test on ISO instants. */
 export function inRange(at: Instant, from: Instant, to: Instant): boolean {
@@ -34,6 +35,12 @@ export function eventToEntry(event: CalendarEvent, color: string): CalendarEntry
     // field and a "no list" value that would have been written back on save.
     notes: event.notes,
     listId: event.listId,
+    /*
+     * 日程总是「时刻」档 —— 它有真实的起止时刻，哪怕 `allDay` 为真
+     * （那是「一整天」的会议，仍然是一个有始有终的区间）。日历靠这一档
+     * 把它画成时间轴块，而不是某天档的方框。
+     */
+    granularity: 'time',
   };
 }
 
@@ -67,6 +74,9 @@ export function taskToEntry(task: Task, color: string): CalendarEntry | null {
     color,
     done: task.status === 'done',
     period: task.duePeriod,
+    // 与行上的时间阶梯同源：`duePrecisionOf` 是精度的唯一判定，
+    // 在这里再写一遍 switch 就会给它第二份真相。
+    granularity: duePrecisionOf(task),
   };
 }
 

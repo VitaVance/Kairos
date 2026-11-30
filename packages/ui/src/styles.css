@@ -338,6 +338,33 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
+
+  /* ---- 精度形状（ADR 0004 §2）-----------------------------------------
+     和行上时间阶梯同一套语言，但日历格只有 ~24px 高、~140px 宽，
+     放不下图标。所以这里只保留**轮廓**这一个维度：
+
+       某天   方角 + 较粗的色条      —— 一整天被占了
+       半天   圆角                    —— 一天的一半
+       几点   全圆角 + 较细的色条      —— 一个时刻
+
+     不用颜色区分：chip 已经背着清单色，再叠一层色彩语义，日历就没法读了。
+     轮廓在 11px 字号、140px 宽度下仍然可辨，这是它被选中的理由。
+     ------------------------------------------------------------------- */
+  .tl-chip--day {
+    border-start-start-radius: var(--tl-radius-xs);
+    border-end-start-radius: var(--tl-radius-xs);
+    border-inline-start-width: calc(var(--tl-block-bar) + 1px);
+  }
+  .tl-chip--period {
+    border-start-start-radius: var(--tl-radius-full);
+    border-end-start-radius: var(--tl-radius-full);
+  }
+  .tl-chip--time {
+    border-start-start-radius: var(--tl-radius-full);
+    border-end-start-radius: var(--tl-radius-full);
+    /* 更细的色条：一个时刻占的地方比一整天小，条也该细。 */
+    border-inline-start-width: calc(var(--tl-block-bar) - 1px);
+  }
   .tl-chip__time {
     margin-inline-start: auto;
     /* Not shrinkable. At 12px the time is ~68px wide ("14:00 - 15:00"); with

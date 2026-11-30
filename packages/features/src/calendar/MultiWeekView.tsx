@@ -194,6 +194,7 @@ export function MultiWeekView({
                               color={entry.color}
                               done={entry.done}
                               allDay={entry.allDay}
+                              granularity={entry.granularity}
                               onClick={onOpenEntry ? () => onOpenEntry(entry) : undefined}
                             />
                           </div>

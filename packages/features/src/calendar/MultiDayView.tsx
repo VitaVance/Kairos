@@ -256,6 +256,7 @@ export function MultiDayView({
                       color={entry.color}
                       done={entry.done}
                       allDay
+                      granularity={entry.granularity}
                       onClick={onOpenEntry ? () => onOpenEntry(entry) : undefined}
                     />
                   ))}
@@ -317,6 +318,7 @@ export function MultiDayView({
                           color={b.entry.color}
                           done={b.entry.done}
                           allDay={b.entry.allDay}
+                          granularity={b.entry.granularity ?? 'time'}
                           onClick={onOpenEntry ? () => onOpenEntry(b.entry) : undefined}
                         />
                       </div>

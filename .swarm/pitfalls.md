@@ -1,0 +1,52 @@
+# 全局坑位板（只追加，所有节点可读）
+
+写这条文件的原因：上一轮我因为没记坑，同一个错误犯了两次。
+每条都是**实测**过的，不是推测。
+
+## 构建与验证
+
+- 测试要在**包目录内**跑：`cd packages/features && pnpm test`。
+  仓库根的 `pnpm vitest` / `npx vitest` 找不到命令。
+- 全仓库：`pnpm test`（递归）、`pnpm typecheck`（递归）、`pnpm deps:check`。
+- Windows / Git Bash。`sed -i` 会误伤同文件里值相同的其他行 ——
+  改值必须先 `grep -n` 定位到具体行号再 `sed -i '行号s/.../.../'`。
+
+## 领域层
+
+- `duePrecisionOf` 读的是 `dueDate` / `allDay` / `duePeriod` **三者组合**，
+  不是单独哪一项。测试 fixture 少设一个字段，测的就不是你以为的那个档。
+- `isOverdue` / `urgencyOf` 对每种精度用不同的边界：
+  day → `endOfDay`，period → `endOfPeriod`，time → `dueAt`。
+  自己另算一套必然对不上。
+- `LocalDate` 不是 `Instant`。「某天」没有对应时刻，拿本地午夜代表它是伪造的。
+
+## 样式
+
+- CSS 特异性相同时**后写的赢**。`.lad.is-late` 与 `.lad--time.is-late`
+  都是两段类，顺序错了会把反白档的 `color` 掀掉 —— 已踩。
+- 字号 11–12px 时 `line-height: 1` 会裁掉中文字形上下各约 2px。用 1.35。
+- 浅色皮肤下 tertiary 在 `--tl-surface-subtle` 上只有 4.26–4.46，**不够 4.5**。
+- 深底上的「静音」靠 `opacity`。实测 0.72 → 3.94、0.82 → 4.37，都要 ≥0.9 才过 4.5。
+
+## 布局
+
+- `.qz-grid` 基础规则有 `flex: 1`，父级是定高 flex 列——
+  所以子元素上的 `height: auto` **会被忽略**。要让高度跟着内容走必须 `flex: none`。
+- 单列断点 1024。880 时两列各 275px，行里的固定宽度部分就占掉 238px。
+
+## CDP 验证（驱动真实应用截图）
+
+- 用 `http://localhost:5173`，**不是** `127.0.0.1`（Vite 绑 IPv6）。
+- 必须 `Emulation.setFocusEmulationEnabled({enabled:true})`，否则所有
+  焦点相关结论都是假的。
+- 设 `input.value` 不会更新 React state，要用 `Input.insertText`。
+- `.focus()` 才会触发 React 的 `onFocus`；`dispatchEvent(new FocusEvent('focus'))` 不会。
+- 皮肤开关是 `<html data-palette>` + `data-theme`，直接改 attribute 最快。
+- 四象限板在 `view === 'quadrant' && !taskListMode`；侧栏「全部」只是过滤，
+  不会切到扁平清单 —— 要点最左侧 rail 的「任务」图标。
+
+## 数据
+
+- 真实数据库：`C:\Users\EDY\AppData\Roaming\app.todolist.local\todolist.db`
+- 18 任务 + 13 日程；**13 条日程里跨天的 0 条**，最长 1.5 小时。
+- id 形如 `task_<uuid>` / `event_<uuid>` / `list_<uuid>`，两类前缀天然不冲突。

@@ -380,6 +380,7 @@ export function DayView({
               color={entry.color}
               done={entry.done}
               allDay
+              granularity={entry.granularity}
               onClick={onOpenEntry ? () => onOpenEntry(entry) : undefined}
             />
           ))}
@@ -466,6 +467,7 @@ export function DayView({
                   time={formatRange(b.entry.startAt, b.entry.endAt)}
                   color={b.entry.color}
                   done={b.entry.done}
+                  granularity={b.entry.granularity ?? 'time'}
                   onClick={onOpenEntry ? () => onOpenEntry(b.entry) : undefined}
                 />
               </div>

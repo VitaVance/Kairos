@@ -315,6 +315,7 @@ export function WeekView({
                   color={entry.color}
                   done={entry.done}
                   allDay
+                  granularity={entry.granularity}
                   onClick={onOpenEntry ? () => onOpenEntry(entry) : undefined}
                 />
               ))}
@@ -391,6 +392,7 @@ export function WeekView({
                       time={formatRange(b.entry.startAt, b.entry.endAt)}
                       color={b.entry.color}
                       done={b.entry.done}
+                      granularity={b.entry.granularity ?? 'time'}
                       onClick={onOpenEntry ? () => onChipClick(b.entry) : undefined}
                     />
                   </div>

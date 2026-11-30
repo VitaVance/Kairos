@@ -199,6 +199,15 @@ export interface CalendarEntry {
    */
   readonly notes?: string;
   readonly listId?: string | null;
+  /**
+   * 时间说到多细（ADR 0004 §2）。日历格里的条目按它分形状，和行上的
+   * 时间阶梯是同一套形状语言 —— 否则同一件事在板上是「某天」的方框、
+   * 在日历里是一个通用小条，用户得学两遍。
+   *
+   * 可选：`CalendarEntry` 的构造点不止 core 一处（测试、导入）。
+   * 缺省时视图退回 `allDay` 判断，等价于 `day` 或 `time` 两档。
+   */
+  readonly granularity?: 'none' | 'day' | 'period' | 'time';
 }
 
 /** Input shapes for creating/updating — the domain owns what may change. */
