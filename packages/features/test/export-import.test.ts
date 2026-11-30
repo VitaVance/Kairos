@@ -129,6 +129,35 @@ describe('exportToJson / parseImport round trip', () => {
     expect(result.data.tasks[0]?.allDay).toBe(true);
   });
 
+  it('writes an all-day event as all-day, and it survives export → import', () => {
+    // 曾经 `canonicalEvent` 把 allDay 硬写成 false，理由是「item 模型装不下」。
+    // 全天日程现在落在 day 档，这个理由不成立 —— 备份必须说真话，否则
+    // 恢复后一条全天日程会静默变成定时日程。
+    const allDayEvent: CalendarEvent = {
+      ...event,
+      id: 'event-allday' as EventId,
+      title: '全天验证用',
+      startAt: T('2026-09-05T16:00:00.000Z'),
+      endAt: T('2026-09-06T16:00:00.000Z'),
+      allDay: true,
+    };
+    const json = serializeBackup(
+      exportToJson(
+        { tasks: [], lists: [], events: [allDayEvent] },
+        { exportedAt: T('2026-09-06T12:00:00.000Z') },
+      ),
+    );
+    // The file itself must say true: 改回 `allDay: false` 这里先红。
+    expect(JSON.parse(json).data.events[0].allDay).toBe(true);
+
+    const result = parseImport(json);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.data.events[0]?.allDay).toBe(true);
+    expect(result.data.events[0]?.startAt).toBe(allDayEvent.startAt);
+    expect(result.data.events[0]?.endAt).toBe(allDayEvent.endAt);
+  });
+
   it('round-trips a recurrence rule', () => {
     const recurring: Task = {
       ...task,

@@ -115,11 +115,11 @@ function canonicalEvent(event: CalendarEvent): CalendarEvent {
     notes: event.notes,
     startAt: event.startAt,
     endAt: event.endAt,
-    // An event is always the `time` rung once stored (ADR 0008 §2.2), so the
-    // item model cannot carry an all-day flag. Emit `false` so what the file
-    // says matches what a re-import will produce — otherwise a backup of an
-    // all-day event would claim `true` and reload as `false`, a silent drift.
-    allDay: false,
+    // An all-day event is stored on the `day` rung (ADR 0008 §2.2), so the item
+    // model now carries the flag: write the real value. Hardcoding `false` used
+    // to be honest — the flag had no storage — but it silently turned every
+    // all-day event into a timed one on re-import.
+    allDay: event.allDay,
     createdAt: event.createdAt,
     updatedAt: event.updatedAt,
   };

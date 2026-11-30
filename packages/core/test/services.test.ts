@@ -116,6 +116,155 @@ describe('EventService', () => {
   });
 });
 
+/**
+ * 全天日程曾经在存储里没有位置：`eventToItemInput` 把所有日程都写成 `time`
+ * 档，于是用户勾了「全天」、库里却是 `start_at = 00:00, end_at = 次日 00:00`，
+ * 日程视图渲染成 `0:00 - 0:00`。契约（round-3 §1）：全天 → `day` 档，
+ * `blocksTime:1`，`due_date` 是开始那天，两个时刻为 NULL。测的就是写入侧。
+ */
+describe('EventService all-day storage', () => {
+  let h: ReturnType<typeof makeHarness>;
+  let service: EventService;
+
+  beforeEach(() => {
+    h = makeHarness();
+    service = new EventService(h.deps);
+  });
+
+  const at = (s: string) => s as Instant;
+
+  // 2026-09-06 in every westward-or-equal zone and in Asia/Shanghai (the
+  // harness clock's zone). Local midnight is derived, never hand-written, so
+  // these assertions hold in any machine zone the suite runs in.
+  const DAY = '2026-09-06' as LocalDate;
+
+  async function stored(id: string) {
+    const item = await h.uow.items!.get(id);
+    expect(item).not.toBeNull();
+    return item!;
+  }
+
+  it('stores an all-day event on the day rung, with no fabricated instants', async () => {
+    const e = await service.create({
+      title: '全天验证用',
+      startAt: startOfDay(DAY),
+      endAt: startOfDay('2026-09-07' as LocalDate),
+      allDay: true,
+    });
+
+    const item = await stored(e.id);
+    // 反证：写回 time 档（旧行为）这一条就红。
+    expect(item.granularity).not.toBe('time');
+    expect(item.granularity).toBe('day');
+    expect(item.blocksTime).toBe(true);
+    expect(item.dueDate).toBe(DAY);
+    expect(item.startAt).toBeNull();
+    expect(item.endAt).toBeNull();
+    expect(e.allDay).toBe(true);
+  });
+
+  it('keeps a timed event on the time rung (regression: not ticking all-day changes nothing)', async () => {
+    const e = await service.create({
+      title: '线上会议',
+      startAt: at('2026-09-06T08:00:00Z'),
+      endAt: at('2026-09-06T10:00:00Z'),
+    });
+
+    const item = await stored(e.id);
+    expect(item.granularity).toBe('time');
+    expect(item.blocksTime).toBe(true);
+    expect(item.startAt).toBe('2026-09-06T08:00:00Z');
+    expect(item.endAt).toBe('2026-09-06T10:00:00Z');
+    expect(item.dueDate).toBe(localDateOf(at('2026-09-06T08:00:00Z')));
+    expect(e.allDay).toBe(false);
+  });
+
+  it('round-trips an all-day event through storage and back', async () => {
+    const created = await service.create({
+      title: '全天',
+      startAt: startOfDay(DAY),
+      endAt: startOfDay('2026-09-07' as LocalDate),
+      allDay: true,
+    });
+    const read = await service.get(created.id);
+    expect(read).not.toBeNull();
+    // The editor needs a real range back; the day's own boundaries are derived,
+    // not invented in storage.
+    expect(read!.allDay).toBe(true);
+    expect(read!.title).toBe('全天');
+    expect(Date.parse(read!.startAt)).toBe(Date.parse(startOfDay(DAY)));
+    expect(Date.parse(read!.endAt)).toBe(Date.parse(startOfDay('2026-09-07' as LocalDate)));
+    expect(Date.parse(read!.startAt)).toBeLessThan(Date.parse(read!.endAt));
+  });
+
+  it('round-trips a timed event through storage and back', async () => {
+    const created = await service.create({
+      title: '评审',
+      startAt: at('2026-09-06T08:00:00Z'),
+      endAt: at('2026-09-06T10:00:00Z'),
+    });
+    const read = await service.get(created.id);
+    expect(read!.allDay).toBe(false);
+    expect(read!.startAt).toBe('2026-09-06T08:00:00Z');
+    expect(read!.endAt).toBe('2026-09-06T10:00:00Z');
+  });
+
+  it('accepts an all-day event whose instants look inverted (no clock to order)', async () => {
+    // 全天日程没有时刻，不该再用 `endAt > startAt` 校验 —— 否则「00:00→00:00」
+    // 同一天的全天日程会被拒。
+    await expect(
+      service.create({
+        title: '同一天',
+        startAt: startOfDay(DAY),
+        endAt: startOfDay(DAY),
+        allDay: true,
+      }),
+    ).resolves.toMatchObject({ allDay: true });
+  });
+
+  it('flips a timed event to the day rung on update, and back again', async () => {
+    const e = await service.create({
+      title: '会',
+      startAt: startOfDay(DAY),
+      endAt: at('2026-09-06T10:00:00Z'),
+    });
+    expect((await stored(e.id)).granularity).toBe('time');
+
+    // → all-day: instants drop, only the start day survives.
+    const day = await service.update(e.id, { allDay: true });
+    expect(day.allDay).toBe(true);
+    expect((await stored(e.id)).granularity).toBe('day');
+    expect((await stored(e.id)).startAt).toBeNull();
+    expect((await stored(e.id)).dueDate).toBe(DAY);
+
+    // → timed again: the new instants are old enough to be re-checked and kept.
+    const timed = await service.update(e.id, {
+      allDay: false,
+      startAt: at('2026-09-06T14:00:00Z'),
+      endAt: at('2026-09-06T15:00:00Z'),
+    });
+    expect(timed.allDay).toBe(false);
+    expect((await stored(e.id)).granularity).toBe('time');
+    expect((await stored(e.id)).startAt).toBe('2026-09-06T14:00:00Z');
+  });
+
+  it('re-validates the range when an all-day event goes back to timed', async () => {
+    const e = await service.create({
+      title: '全天',
+      startAt: startOfDay(DAY),
+      endAt: startOfDay('2026-09-07' as LocalDate),
+      allDay: true,
+    });
+    await expect(
+      service.update(e.id, {
+        allDay: false,
+        startAt: at('2026-09-06T15:00:00Z'),
+        endAt: at('2026-09-06T14:00:00Z'),
+      }),
+    ).rejects.toThrow('结束时间必须晚于开始时间');
+  });
+});
+
 describe('TaskService additions', () => {  it('updates notes, moves lists, and unschedules', async () => {
     const h = makeHarness();
     const lists = new ListService(h.deps);

@@ -2,6 +2,7 @@ import type { Instant, ListId, NewEvent, NewList, TaskList } from '../domain/typ
 import type { CalendarEvent, EventId } from '../domain/types.js';
 import type { Item, ItemPatch, NewItem } from '../domain/item.js';
 import { itemLocalDate } from '../domain/item.js';
+import { endOfDay, startOfDay } from '../shared/date.js';
 import type { Clock, IdGenerator, ItemRepository, UnitOfWork } from '../ports/repository.js';
 
 /**
@@ -116,7 +117,9 @@ export class EventService {
   async create(input: NewEvent): Promise<CalendarEvent> {
     const title = input.title.trim();
     if (title.length === 0) throw new EventValidationError('日程标题不能为空');
-    if (Date.parse(input.endAt) <= Date.parse(input.startAt)) {
+    // An all-day event has no clock time, so the "end after start" rule only
+    // applies to the timed rung — its range is the day it starts on.
+    if (!input.allDay && Date.parse(input.endAt) <= Date.parse(input.startAt)) {
       throw new EventValidationError('结束时间必须晚于开始时间');
     }
     const item = await this.items().create(eventToItemInput(input, title), this.deps.clock.now());
@@ -130,10 +133,15 @@ export class EventService {
     const currentItem = await this.items().get(id);
     if (!currentItem) throw new EventValidationError(`日程不存在: ${id}`);
     const current = eventFromItem(currentItem);
-    const startAt = patch.startAt ?? current.startAt;
-    const endAt = patch.endAt ?? current.endAt;
-    if (Date.parse(endAt) <= Date.parse(startAt)) {
-      throw new EventValidationError('结束时间必须晚于开始时间');
+    // Switching to all-day drops the instants, so there is no range to order;
+    // going back to a timed rung restores the check with the new values.
+    const allDay = patch.allDay ?? current.allDay;
+    if (!allDay) {
+      const startAt = patch.startAt ?? current.startAt;
+      const endAt = patch.endAt ?? current.endAt;
+      if (Date.parse(endAt) <= Date.parse(startAt)) {
+        throw new EventValidationError('结束时间必须晚于开始时间');
+      }
     }
     const item = await this.items().update(id, itemPatchForEvent(patch), this.deps.clock.now());
     return eventFromItem(item);
@@ -152,6 +160,22 @@ export class EventService {
 
 /** `Item` → `CalendarEvent`. The reverse of `eventToItemInput`, for reads. */
 function eventFromItem(item: Item): CalendarEvent {
+  const allDay = item.granularity !== 'time';
+  /*
+   * An all-day event has no stored instants (the whole local day is the
+   * truth), but the editor still needs a range to seed its fields and to send
+   * back on save. Derive the day's boundaries with the same helpers the
+   * calendar strip uses (`itemToEntry`), rather than inventing a stored
+   * midnight. A time item keeps its own start/end.
+   */
+  const startAt =
+    allDay && item.dueDate !== null
+      ? startOfDay(item.dueDate)
+      : (item.startAt ?? item.dueDate ?? '1970-01-01T00:00:00.000Z');
+  const endAt =
+    allDay && item.dueDate !== null
+      ? endOfDay(item.dueDate)
+      : (item.endAt ?? item.startAt ?? item.dueDate ?? '1970-01-01T00:00:00.000Z');
   return {
     id: item.id as EventId,
     listId: item.listId === '' ? null : (item.listId as ListId),
@@ -159,21 +183,44 @@ function eventFromItem(item: Item): CalendarEvent {
     notes: item.notes,
     // A time item always has a start; a malformed one reads as a zero-length
     // moment at the epoch rather than throwing inside a list call.
-    startAt: (item.startAt ?? item.dueDate ?? '1970-01-01T00:00:00.000Z') as Instant,
-    endAt: (item.endAt ?? item.startAt ?? item.dueDate ?? '1970-01-01T00:00:00.000Z') as Instant,
-    allDay: item.granularity !== 'time',
+    startAt: startAt as Instant,
+    endAt: endAt as Instant,
+    allDay,
     createdAt: item.createdAt,
     updatedAt: item.updatedAt,
   };
 }
 
 /**
- * `NewEvent` → the `NewItem` a calendar event is stored as: always the `time`
- * rung, `blocksTime: true` (ADR 0006), and `dueDate` derived from the start's
- * local date so the calendar can locate it. An "all-day" event is still a real
- * interval — its granularity stays `time` (ADR 0008 §2.2).
+ * `NewEvent` → the `NewItem` a calendar event is stored as. Always
+ * `blocksTime: true` (ADR 0006) — an event occupies time whether it is a
+ * timed block or a whole day.
+ *
+ * The user-visible `allDay` flag picks the rung:
+ * - timed → `time`: real `startAt`/`endAt`, `dueDate` derived from the start's
+ *   local date so the calendar can still locate it.
+ * - all-day → `day`: only the start's local date is stored, `startAt`/`endAt`
+ *   are null. The whole day is the truth; storing a midnight instant would be
+ *   the fabricated-midnight bug the item model exists to avoid, and it made
+ *   every all-day event render as `0:00 - 0:00` (ADR 0008 §2.2).
+ *
+ * The event's `endAt` is exclusive, so the stored `dueDate` is the start day:
+ * a same-day all-day event (`start < end` on one local date) is one day.
  */
 function eventToItemInput(input: NewEvent, title: string): NewItem {
+  const day = itemLocalDate(input.startAt);
+  if (input.allDay) {
+    return {
+      listId: input.listId ?? '',
+      title,
+      notes: input.notes ?? '',
+      granularity: 'day',
+      startAt: null,
+      endAt: null,
+      dueDate: day,
+      blocksTime: true,
+    };
+  }
   return {
     listId: input.listId ?? '',
     title,
@@ -181,24 +228,43 @@ function eventToItemInput(input: NewEvent, title: string): NewItem {
     granularity: 'time',
     startAt: input.startAt,
     endAt: input.endAt,
-    dueDate: itemLocalDate(input.startAt),
+    dueDate: day,
     blocksTime: true,
   };
 }
 
 /**
- * Calendar-editor patch → `ItemPatch`. Only the fields the editor touches:
- * start/end/title/notes/list. `granularity` and `blocksTime` are NOT written —
- * a calendar edit must never quietly change "this is a time interval that
- * occupies time" into something else.
+ * Calendar-editor patch → `ItemPatch`. The fields the editor touches, plus the
+ * rung switch: a patch that carries `allDay` flips between `time` and `day`.
+ *
+ * - `allDay: true` → `day`: null the instants and keep only the start day, so
+ *   an all-day event reads back as `allDay: true` instead of a `0:00 - 0:00`
+ *   block. `startAt` is the anchor; if the patch omits it the caller's
+ *   `allDay` toggle still needs a date, so `dueDate` falls back alone.
+ * - `allDay: false` → `time`: write the new instants back.
+ * - no `allDay` → unchanged: a plain edit (title/notes/time) must never
+ *   quietly change the rung.
  */
 function itemPatchForEvent(
   patch: Partial<Omit<CalendarEvent, 'id' | 'createdAt'>>,
 ): ItemPatch {
+  const allDay = patch.allDay;
+  if (allDay === true) {
+    return {
+      ...(patch.title !== undefined ? { title: patch.title } : {}),
+      ...(patch.notes !== undefined ? { notes: patch.notes } : {}),
+      ...(patch.listId !== undefined ? { listId: patch.listId ?? '' } : {}),
+      granularity: 'day',
+      startAt: null,
+      endAt: null,
+      ...(patch.startAt !== undefined ? { dueDate: itemLocalDate(patch.startAt) } : {}),
+    };
+  }
   return {
     ...(patch.title !== undefined ? { title: patch.title } : {}),
     ...(patch.notes !== undefined ? { notes: patch.notes } : {}),
     ...(patch.listId !== undefined ? { listId: patch.listId ?? '' } : {}),
+    ...(allDay === false ? { granularity: 'time' as const } : {}),
     ...(patch.startAt !== undefined
       ? { startAt: patch.startAt, dueDate: itemLocalDate(patch.startAt) }
       : {}),
