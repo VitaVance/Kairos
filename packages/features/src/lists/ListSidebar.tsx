@@ -673,9 +673,22 @@ export function ListSidebar({
         </ul>
       )}
 
-      <p id={MISSING_PORT_HINT_ID} className="tl-visually-hidden">
-        {missingPortText}
-      </p>
+      {/*
+        只在真的只读时才渲染这段说明。
+
+        原来它无条件渲染、靠 `tl-visually-hidden` 藏起来，于是真实应用里
+        （`api` 永远存在、`readOnly` 永远是 false）DOM 里始终躺着一句
+        「写入端口未接入」—— 一个用户永远不该看到的开发术语，却会被屏幕
+        阅读器读到。藏起来不等于不存在。
+
+        删掉整句也不行：只读确实可能发生（未来接入只读视图），那时按钮是
+        disabled 的，没有解释就是死路。所以是「按需渲染」，不是「改文案」。
+      */}
+      {readOnly ? (
+        <p id={MISSING_PORT_HINT_ID} className="tl-visually-hidden">
+          {missingPortText}
+        </p>
+      ) : null}
     </aside>
   );
 }

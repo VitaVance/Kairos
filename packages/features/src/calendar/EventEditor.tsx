@@ -155,11 +155,23 @@ export function EventEditor({
     if (entry) {
       const start = splitInstant(entry.startAt);
       const end = splitInstant(entry.endAt);
+      /*
+        全天条目的时间字段在表单里被折叠成 00:00（`effectiveStart` 那一行），
+        所以「开始 00:00、结束 00:00、同一天」在 `allDay` 为真时必然被判成
+        「结束不晚于开始」—— 一打开编辑器就是红字，而用户什么都没做。
+
+        全天区间在存储里是**右开**的：同一天开始结束等于零长度。所以这里
+        必须保证 endDate 至少是 startDate 的次日，与 `toggleAllDay` 里的
+        推后规则一致。不这么做的后果是「编辑任何一条全天日程，保存按钮
+        永远是灰的」，而错误信息还怪用户填错了。
+      */
+      const allDayEnd =
+        entry.allDay && end.date <= start.date ? addDays(start.date, 1) : end.date;
       return {
         title: entry.title,
         startDate: start.date,
         startTime: entry.allDay ? DEFAULT_START : start.time,
-        endDate: end.date,
+        endDate: allDayEnd,
         endTime: entry.allDay ? DEFAULT_START : end.time,
         allDay: entry.allDay,
         // CalendarEntry carries no listId/notes; editing shows the neutral value
