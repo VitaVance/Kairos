@@ -4,6 +4,7 @@ import { initI18n } from '@todolist/ui';
 import {
   MINUTES_PER_DAY,
   SNAP_MINUTES,
+  daySegments,
   eachOccupiedDay,
   entryDaySpan,
   entryTimeLabel,
@@ -389,5 +390,81 @@ describe('entryDaySpan / eachOccupiedDay', () => {
   it('is bounded so a corrupt span cannot spin', () => {
     const span = { first: '2026-11-27' as LocalDate, last: '2126-11-27' as LocalDate };
     expect(eachOccupiedDay(span, 5)).toHaveLength(5);
+  });
+});
+
+
+/*
+ * 跨天条目在单个日历列里的切段（`daySegments`）。
+ *
+ * 这条规则原来在 WeekView 和 MultiDayView 里各抄了一遍，DayView 则完全
+ * 没处理（直接用 startAt 的分钟数，跨天条目得到负起点）。现在三个视图
+ * 都调这一个函数，所以下面每个用例都是它们共同的契约。
+ *
+ * 这一组测的是**切段的结果**，不是「helper 能算距离」——
+ * 第一版就栽在这里：只测了 entryDaySpan，把视图改回只按 startAt 分桶
+ * 测试照样全绿。
+ */
+describe('daySegments — 跨天条目按列切段', () => {
+  const overnight = {
+    startAt: '2026-11-26T14:00:00.000Z' as Instant, // 11-26 22:00 +08
+    endAt: '2026-11-27T02:00:00.000Z' as Instant, // 11-27 10:00 +08
+  };
+
+  it('produces one segment per occupied day', () => {
+    const segs = daySegments(overnight);
+    expect(segs.map((s) => s.day)).toEqual(['2026-11-26', '2026-11-27']);
+  });
+
+  it('head segment starts at the real minute and runs to end of day', () => {
+    const [head] = daySegments(overnight);
+    expect(head!.start).toBe(22 * 60);
+    expect(head!.end).toBe(MINUTES_PER_DAY);
+    expect(head!.first).toBe(true);
+  });
+
+  it('tail segment starts at midnight and ends at the real minute', () => {
+    const tail = daySegments(overnight)[1];
+    expect(tail!.start).toBe(0);
+    expect(tail!.end).toBe(10 * 60);
+    expect(tail!.first).toBe(false);
+  });
+
+  it('an entry ending exactly at midnight gets no tail segment', () => {
+    // 反证：不处理的话会画出一条从 00:00 起的假块。
+    const segs = daySegments({
+      startAt: '2026-11-26T14:00:00.000Z' as Instant, // 11-26 22:00
+      endAt: '2026-11-26T16:00:00.000Z' as Instant, // 11-27 00:00（排他）
+    });
+    expect(segs.map((s) => s.day)).toEqual(['2026-11-26']);
+  });
+
+  it('a three-day span gets a full middle column', () => {
+    const segs = daySegments({
+      startAt: '2026-11-26T14:00:00.000Z' as Instant, // 11-26 22:00
+      endAt: '2026-11-28T02:00:00.000Z' as Instant, // 11-28 10:00
+    });
+    expect(segs.map((s) => s.day)).toEqual(['2026-11-26', '2026-11-27', '2026-11-28']);
+    const middle = segs[1]!;
+    expect(middle.start).toBe(0);
+    expect(middle.end).toBe(MINUTES_PER_DAY);
+    expect(middle.first).toBe(false);
+  });
+
+  it('a same-day event is a single segment from its start to its end', () => {
+    const segs = daySegments({
+      startAt: '2026-11-26T06:00:00.000Z' as Instant, // 11-26 14:00
+      endAt: '2026-11-26T07:00:00.000Z' as Instant, // 11-26 15:00
+    });
+    expect(segs).toHaveLength(1);
+    expect(segs[0]).toMatchObject({ day: '2026-11-26', start: 14 * 60, end: 15 * 60, first: true });
+  });
+
+  it('keeps a very short event visible', () => {
+    const segs = daySegments({
+      startAt: '2026-11-26T06:00:00.000Z' as Instant,
+      endAt: '2026-11-26T06:01:00.000Z' as Instant,
+    });
+    expect(segs[0]!.end - segs[0]!.start).toBeGreaterThanOrEqual(15);
   });
 });

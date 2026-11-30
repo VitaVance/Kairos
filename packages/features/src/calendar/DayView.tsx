@@ -10,12 +10,12 @@ import {
   formatFullDate,
   formatMinutes,
   formatMinuteRange,
+  daySegments,
   formatRange,
   entryTimeLabel,
   hourLabel,
   isDragDistance,
   layoutOverlapping,
-  minutesOfDay,
   selectionRange,
   snapMinuteWithin,
   weekdayLabels,
@@ -148,16 +148,25 @@ export function DayView({
   const hours = useMemo(() => Array.from({ length: 25 }, (_, h) => h), []);
 
   const blocks = useMemo(() => {
+    /*
+      单日视图也要裁剪跨天条目：一个 22:00→次日 10:00 的日程，在「次日」
+      这天应当从 00:00 画到 10:00，而不是按它**开始于前一天**的分钟数画
+      （那会是 -120 到 600）。原来直接用 minutesOfDay(startAt)，跨天条目
+      在这一天要么起点是负的、要么根本不在渲染范围内。
+    */
     const list = (data ?? [])
       .filter((entry) => !entry.allDay)
-      .map((entry) => {
-        const start = minutesOfDay(entry.startAt);
-        const end = Math.max(minutesOfDay(entry.endAt), start + 15);
-        return { entry, start, end: Math.min(end, MINUTES_PER_DAY) };
-      });
+      .flatMap((entry) =>
+        // 切段规则与 Week/MultiDay 共用 daySegments()；本视图只取落在
+        // cursor 这一天的那一段。原来直接用 startAt 的分钟数，跨天条目
+        // 在这一天会得到负起点或被整个滤掉。
+        daySegments(entry)
+          .filter((seg) => seg.day === cursor)
+          .map((seg) => ({ entry, start: seg.start, end: seg.end })),
+      );
     list.sort((a, b) => a.start - b.start || b.end - a.end);
     return list;
-  }, [data]);
+  }, [data, cursor]);
 
   const allDay = useMemo(() => (data ?? []).filter((entry) => entry.allDay), [data]);
 

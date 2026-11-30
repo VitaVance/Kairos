@@ -50,3 +50,16 @@
 - 真实数据库：`C:\Users\EDY\AppData\Roaming\app.todolist.local\todolist.db`
 - 18 任务 + 13 日程；**13 条日程里跨天的 0 条**，最长 1.5 小时。
 - id 形如 `task_<uuid>` / `event_<uuid>` / `list_<uuid>`，两类前缀天然不冲突。
+
+## 第三轮追加（2026-11-30）
+
+- **`python` 在这台机器上是 WindowsApps 占位符**，退出码 49、不执行任何代码。用 `node -e` 改文件。
+- **CDP 键盘事件必须带 `text`**：`Input.dispatchKeyEvent` 只发 `rawKeyDown` 不会合成
+  「按下按钮」的默认行为，会把好的按钮判成坏的。Enter 的 text 是 `String.fromCharCode(13)`。
+- **对比度不能用正则解析颜色**：三套皮肤大量用 `oklab` / `color-mix`，
+  `getComputedStyle().backgroundColor` 返回 `oklab(...)`，正则拿到 null → NaN → 假通过。
+  用 1×1 canvas：`ctx.fillStyle = css; ctx.getImageData()` 拿真实 RGBA。
+- **断言 `undefined < 3` 是 false**：皮肤循环跑在没有按钮的页面上会静默通过。
+  先断言元素存在，再断言数值。
+- **真库 ≠ dev server 的数据**：dev 是内存库、每次按今天重播种子；打包版读
+  `%APPDATA%/app.todolist.local/todolist.db`。日期类判断必须注明是哪一份。

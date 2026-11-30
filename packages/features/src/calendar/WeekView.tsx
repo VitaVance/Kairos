@@ -11,11 +11,12 @@ import {
   formatMinuteRange,
   formatMonthDay,
   formatRange,
+  daySegments,
+  eachOccupiedDay,
+  entryDaySpan,
   entryTimeLabel,
   hourLabel,
   layoutOverlapping,
-  localDateKey,
-  minutesOfDay,
   weekdayLabels,
 } from './time-math';
 import { useTimeRangeSelection } from './useTimeRangeSelection';
@@ -125,14 +126,13 @@ export function WeekView({
       // lanes (their midnight→midnight span would otherwise draw a sliver at
       // the top of the column).
       if (entry.allDay) continue;
-      // Bucket by the app-local day (an instant sliced as UTC files evening
-      // events on the previous day outside UTC).
-      const key = localDateKey(entry.startAt);
-      const start = minutesOfDay(entry.startAt) - dayStartMin;
-      const end = minutesOfDay(entry.endAt) - dayStartMin;
-      const list = map.get(key) ?? [];
-      list.push({ entry, start, end: Math.max(end, start + 15) });
-      map.set(key, list);
+      // 跨天条目在它占到的每一列里各画一段。切段规则只在 daySegments()
+      // 里写一次，三个视图共用 —— 抄第二遍就是第二份真相。
+      for (const seg of daySegments(entry)) {
+        const list = map.get(seg.day) ?? [];
+        list.push({ entry, start: seg.start - dayStartMin, end: seg.end - dayStartMin });
+        map.set(seg.day, list);
+      }
     }
     return map;
   }, [data, dayStartMin]);
@@ -141,10 +141,12 @@ export function WeekView({
     const map = new Map<string, CalendarEntry[]>();
     for (const entry of data ?? []) {
       if (!entry.allDay) continue;
-      const key = localDateKey(entry.startAt);
-      const list = map.get(key) ?? [];
-      list.push(entry);
-      map.set(key, list);
+      // 全天条目只有一天时就是原来那条；跨天时每列各一条。
+      for (const day of eachOccupiedDay(entryDaySpan(entry))) {
+        const list = map.get(day) ?? [];
+        list.push(entry);
+        map.set(day, list);
+      }
     }
     return map;
   }, [data]);

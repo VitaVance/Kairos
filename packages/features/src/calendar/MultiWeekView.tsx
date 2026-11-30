@@ -9,6 +9,8 @@ import {
   formatMonthName,
   formatNumericMonthDay,
   formatRange,
+  eachOccupiedDay,
+  entryDaySpan,
   localDateKey,
   weekdayLabels,
 } from './time-math';
@@ -91,10 +93,13 @@ export function MultiWeekView({
   const byDay = useMemo(() => {
     const map = new Map<string, CalendarEntry[]>();
     for (const entry of data ?? []) {
-      const key = localDateKey(entry.startAt);
-      const bucket = map.get(key);
-      if (bucket) bucket.push(entry);
-      else map.set(key, [entry]);
+      // 按**占用的每一天**分桶。跨天条目原来只出现在起始日，第二天那格
+      // 明明被它占着却是空的。日期算术统一走 time-math，不再各写一份。
+      for (const day of eachOccupiedDay(entryDaySpan(entry))) {
+        const bucket = map.get(day);
+        if (bucket) bucket.push(entry);
+        else map.set(day, [entry]);
+      }
     }
     return map;
   }, [data]);
@@ -190,7 +195,17 @@ export function MultiWeekView({
                           <div className="mwv__chip" key={`${entry.source}-${entry.id}`}>
                             <Chip
                               title={entry.title}
-                              time={entry.period ? entryTimeLabel(entry) : entry.allDay ? undefined : formatRange(entry.startAt, entry.endAt)}
+                              /* 续段不重复首日的时间 —— 那是前一天的事实。 */
+                              time={
+                                localDateKey(entry.startAt) !== day
+                                  ? undefined
+                                  : entry.period
+                                    ? entryTimeLabel(entry)
+                                    : entry.allDay
+                                      ? undefined
+                                      : formatRange(entry.startAt, entry.endAt)
+                              }
+                              continuation={localDateKey(entry.startAt) !== day}
                               color={entry.color}
                               done={entry.done}
                               allDay={entry.allDay}

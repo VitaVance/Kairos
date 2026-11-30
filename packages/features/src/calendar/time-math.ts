@@ -319,6 +319,53 @@ export function eachOccupiedDay(span: EntryDaySpan, limit = 400): LocalDate[] {
   return days;
 }
 
+export interface DaySegment {
+  readonly day: LocalDate;
+  /** 列内起点（分钟，从当天 0 点算）。 */
+  readonly start: number;
+  /** 列内终点（分钟，排他）。 */
+  readonly end: number;
+  /** 这段是不是条目在本列的第一段。 */
+  readonly first: boolean;
+}
+
+/**
+ * 一个定时条目在它占到的每一列里各占几分到几分。
+ *
+ * 三个周/日视图（WeekView、MultiDayView、DayView）和月视图的跨天逻辑是
+ * 同一条规则，原来在 WeekView 和 MultiDayView 里各抄了一遍。抄第二遍就是
+ * 第二份真相 —— 改一处忘一处时，两个视图对同一个日程给出不同的长度。
+ *
+ * 裁剪规则：
+ * - 首日：从 `startAt` 的分钟数到当天结束
+ * - 末日：从 0 到 `endAt` 的分钟数
+ * - 中间日：整列
+ *
+ * `endAt` 是**排他**边界，所以正好在零点结束的条目，它的末日那一段是零
+ * 长度的 —— 返回结果里不含那一段（否则会画出一条 15 分钟的假块）。
+ *
+ * `minDuration` 保证可见性：一个 22:00→22:01 的条目仍然要能看见。
+ */
+export function daySegments(
+  entry: Pick<CalendarEntry, 'startAt' | 'endAt'>,
+  minDuration = 15,
+): DaySegment[] {
+  const span = entryDaySpan(entry);
+  const startMin = minutesOfDay(entry.startAt);
+  const endMin = minutesOfDay(entry.endAt);
+  const out: DaySegment[] = [];
+  for (const day of eachOccupiedDay(span)) {
+    const isFirst = day === span.first;
+    const isLast = day === span.last;
+    // 零点结束的末日段是空段。
+    if (isLast && endMin === 0 && !isFirst) continue;
+    const start = isFirst ? startMin : 0;
+    const end = isLast ? endMin : MINUTES_PER_DAY;
+    out.push({ day, start, end: Math.max(end, start + minDuration), first: isFirst });
+  }
+  return out;
+}
+
 /** 24h clock label for the hour gutter, with noon spelled out at 12. */
 export function hourLabel(hour: number): string {
   if (hour === 12) return i18n.getFixedT(null, 'calendar')('noon');

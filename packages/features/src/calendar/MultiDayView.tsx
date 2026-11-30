@@ -10,11 +10,12 @@ import {
   formatMinutes,
   formatMinuteRange,
   formatMonthDay,
+  daySegments,
+  eachOccupiedDay,
+  entryDaySpan,
   entryTimeLabel,
   hourLabel,
   layoutOverlapping,
-  localDateKey,
-  minutesOfDay,
   weekdayLabels,
 } from './time-math';
 import { useTimeRangeSelection } from './useTimeRangeSelection';
@@ -122,12 +123,12 @@ export function MultiDayView({
     const map = new Map<string, { entry: CalendarEntry; start: number; end: number }[]>();
     for (const entry of data ?? []) {
       if (entry.allDay) continue;
-      const key = localDateKey(entry.startAt);
-      const start = minutesOfDay(entry.startAt) - dayStartMin;
-      const end = minutesOfDay(entry.endAt) - dayStartMin;
-      const list = map.get(key) ?? [];
-      list.push({ entry, start, end: Math.max(end, start + 15) });
-      map.set(key, list);
+      // 同 WeekView：切段规则在 daySegments() 里，这里只做列内偏移。
+      for (const seg of daySegments(entry)) {
+        const list = map.get(seg.day) ?? [];
+        list.push({ entry, start: seg.start - dayStartMin, end: seg.end - dayStartMin });
+        map.set(seg.day, list);
+      }
     }
     return map;
   }, [data, dayStartMin]);
@@ -136,10 +137,11 @@ export function MultiDayView({
     const map = new Map<string, CalendarEntry[]>();
     for (const entry of data ?? []) {
       if (!entry.allDay) continue;
-      const key = localDateKey(entry.startAt);
-      const list = map.get(key) ?? [];
-      list.push(entry);
-      map.set(key, list);
+      for (const day of eachOccupiedDay(entryDaySpan(entry))) {
+        const list = map.get(day) ?? [];
+        list.push(entry);
+        map.set(day, list);
+      }
     }
     return map;
   }, [data]);
