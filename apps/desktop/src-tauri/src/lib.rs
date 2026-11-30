@@ -4,6 +4,7 @@
 // putting it only here is what shipped a CONSOLE-subsystem exe whose window
 // closing killed the whole app.
 
+mod autostart;
 mod backup;
 mod update;
 
@@ -19,12 +20,6 @@ use tauri::{AppHandle, Manager, WindowEvent};
 /// handler below would `prevent_close()` the shutdown Tauri performs for us and
 /// 「退出」 would only hide the window — the classic "app won't die" trap.
 struct Exiting(AtomicBool);
-
-/// Argument carried only by the boot-at-login launch (`"<exe>" --autostart`).
-///
-/// The frontend reads it to decide whether to show the window or start in the
-/// tray. Kept in sync with `AUTOSTART_ARG` in `src/shell/autostart.ts`.
-const AUTOSTART_ARG: &str = "--autostart";
 
 /// Language tag the tray menu should render in, e.g. `"en"` or `"zh-CN"`.
 ///
@@ -91,31 +86,26 @@ pub fn run() {
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_opener::init())
-        // Boot-at-login. On Windows this writes an `HKCU\...\Run` value; the
-        // args below are what the login launch carries, so the webview can tell
-        // a boot launch (stay in the tray) from a user launch (show the window).
-        .plugin(tauri_plugin_autostart::init(
-            tauri_plugin_autostart::MacosLauncher::LaunchAgent,
-            Some(vec![AUTOSTART_ARG]),
-        ))
         .manage(Exiting(AtomicBool::new(false)))
         .manage(TrayLanguage(Mutex::new("en".to_string())))
         .invoke_handler(tauri::generate_handler![
             update::read_update_manifest,
             backup::backup_copy_db_file,
             backup::backup_db_file_exists,
+            autostart::autostart_enabled,
+            autostart::set_autostart,
+            autostart::clear_autostart,
+            autostart::launched_at_login,
             set_tray_language
         ])
         .setup(|app| {
-            // Boot-at-login launches should land in the tray, not pop a window
-            // over whatever the user is doing. Hiding here (in Rust, before the
-            // webview paints) is more reliable than asking JS to do it — the
-            // window would otherwise flash for a frame or two.
-            if std::env::args().any(|a| a == AUTOSTART_ARG) {
-                if let Some(window) = app.get_webview_window("main") {
-                    let _ = window.hide();
-                }
-            }
+            // 登录启动 → 留在托盘；正常启动 → 显示窗口。
+            //
+            // 配置里 `visible: false`，窗口建出来时是隐藏的，所以这里补一次
+            // show。这样登录启动时窗口一帧都不会闪 —— 光靠「先建再藏」做不到，
+            // 隐藏发生在窗口已经可见之后。判断逻辑在 `autostart` 模块，
+            // 那里也是唯一知道 `--autostart` 这个参数名的地方。
+            autostart::hide_if_login_launch(app.handle());
 
             // Closes hide the window: reminders are scheduled from the webview,
             // so exiting here would silently drop every pending reminder.

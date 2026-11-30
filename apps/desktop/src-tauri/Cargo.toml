@@ -24,11 +24,13 @@ tauri-plugin-notification = "2"
 # will install anything — see the security note in docs/PACKAGING.md §7.
 tauri-plugin-updater = "2"
 tauri-plugin-opener = "2"
-# Boot-at-login. Writes an `HKCU\...\Run` entry on Windows; the plugin owns the
-# per-platform mechanism so we do not hand-roll registry code.
-tauri-plugin-autostart = "2"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+
+# 开机自启动只写 HKCU\...\Run。直接用 winreg 而不是 tauri-plugin-autostart：
+# 后者在 Windows 上先试 HKLM、且写 Run 值时不加引号，见 src/autostart.rs。
+[target."cfg(windows)".dependencies]
+winreg = "0.55"
 
 # Release profile tuned for a small, fast Windows binary.
 # LTO + codegen-units=1 maximise optimization and shrink the artifact at the

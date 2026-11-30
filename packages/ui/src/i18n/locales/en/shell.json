@@ -68,7 +68,8 @@
     },
     "general": {
       "language": "Language",
-      "autostart": "Launch at startup"
+      "autostart": "Launch at startup",
+      "autostartFailed": "Could not change this setting"
     },
     "appearance": {
       "theme": "Theme",

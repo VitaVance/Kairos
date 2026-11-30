@@ -546,3 +546,9 @@
     transition: none;
   }
 }
+
+/* 写入失败时才出现的一行。用 warning 色而不是 danger：设置没改成，但应用
+   本身没问题，语气不该像报错。 */
+.set-row__hint--error {
+  color: var(--tl-warning-ink);
+}

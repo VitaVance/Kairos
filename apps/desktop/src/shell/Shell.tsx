@@ -213,12 +213,21 @@ function ShellBody({
   // Boot-at-login: the OS entry is the source of truth, so read it once on mount
   // and only write back when the user flips the switch. `null` in the browser
   // dev build, where there is no OS entry to manage.
-  const [autostartOn, setAutostartOn] = useState<boolean | null>(
-    autostartAvailable ? false : null,
-  );
+  // Three states, not two: `null` means "not known yet" — the browser dev build
+  // has no registry, and the first read is in flight on Tauri. Rendering it as
+  // "off" would show a confident lie for a frame.
+  const [autostartOn, setAutostartOn] = useState<boolean | null>(null);
+  const [autostartBusy, setAutostartBusy] = useState(false);
+  const [autostartError, setAutostartError] = useState<string | null>(null);
+  // Monotonic token: a slow write must not overwrite a newer one. Only the
+  // latest request may touch state, however the promises interleave.
+  const autostartSeq = useRef(0);
   useEffect(() => {
     if (!autostartAvailable) return;
-    void isAutostartEnabled().then(setAutostartOn);
+    const seq = ++autostartSeq.current;
+    void isAutostartEnabled().then((on) => {
+      if (seq === autostartSeq.current) setAutostartOn(on);
+    });
   }, []);
   // Hydrating the appearance store on first read applies both axes; keep the
   // OS light/dark subscription alive while the shell is mounted.
@@ -749,17 +758,33 @@ function ShellBody({
         onPaletteChange={appearance.setPalette}
         version={APP_VERSION}
         autostart={
-          autostartOn === null
-            ? null
-            : {
-                enabled: autostartOn,
+          autostartAvailable
+            ? {
+                enabled: autostartOn ?? false,
+                busy: autostartBusy || autostartOn === null,
+                error: autostartError,
                 onChange: (enabled) => {
-                  // Optimistically move the switch, then trust the OS reply:
-                  // a failed write snaps it back instead of lying.
+                  const seq = ++autostartSeq.current;
+                  setAutostartBusy(true);
+                  setAutostartError(null);
                   setAutostartOn(enabled);
-                  void setAutostartEnabled(enabled).then(setAutostartOn);
+                  setAutostartEnabled(enabled)
+                    .then((actual) => {
+                      if (seq !== autostartSeq.current) return;
+                      setAutostartOn(actual);
+                    })
+                    .catch((cause: unknown) => {
+                      if (seq !== autostartSeq.current) return;
+                      // Snap back to the registry's truth and say why.
+                      setAutostartOn(!enabled);
+                      setAutostartError(cause instanceof Error ? cause.message : String(cause));
+                    })
+                    .finally(() => {
+                      if (seq === autostartSeq.current) setAutostartBusy(false);
+                    });
                 },
               }
+            : null
         }
       />
 

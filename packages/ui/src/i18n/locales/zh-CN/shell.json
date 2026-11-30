@@ -68,7 +68,8 @@
     },
     "general": {
       "language": "语言",
-      "autostart": "开机自启动"
+      "autostart": "开机自启动",
+      "autostartFailed": "设置失败，请检查系统权限"
     },
     "appearance": {
       "theme": "主题",

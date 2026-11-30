@@ -30,8 +30,17 @@ export interface SettingsDialogProps {
    * Boot-at-login state, owned by the host shell (the OS is the source of
    * truth; the shell reads it on mount). `null` means the host has no such
    * capability — the browser dev build — so the row renders disabled.
+   *
+   * `busy` covers both "still reading" and "write in flight"; `error` carries
+   * the last write failure so the user learns why the switch bounced back
+   * instead of watching it flip by itself.
    */
-  autostart?: { enabled: boolean; onChange: (enabled: boolean) => void } | null;
+  autostart?: {
+    enabled: boolean;
+    busy?: boolean;
+    error?: string | null;
+    onChange: (enabled: boolean) => void;
+  } | null;
 }
 
 type Section = 'general' | 'appearance' | 'shortcuts' | 'about';
@@ -260,6 +269,17 @@ export function SettingsDialog({
                   <div className="set-row">
                     <div className="set-row__text">
                       <span className="set-row__label">{t('settings.general.autostart')}</span>
+                      {/*
+                        Only rendered when a write actually failed. This is not
+                        explanatory copy — it is the one case where the user
+                        cannot infer the state from the switch itself, because
+                        the switch just moved without them touching it again.
+                      */}
+                      {autostart?.error ? (
+                        <span className="set-row__hint set-row__hint--error" role="alert">
+                          {t('settings.general.autostartFailed')}
+                        </span>
+                      ) : null}
                     </div>
                     <button
                       type="button"
@@ -267,7 +287,7 @@ export function SettingsDialog({
                       aria-checked={autostart?.enabled ?? false}
                       aria-label={t('settings.general.autostart')}
                       className={`set-switch${autostart?.enabled ? ' is-on' : ''}`}
-                      disabled={autostart === null}
+                      disabled={autostart === null || autostart?.busy === true}
                       onClick={() => autostart?.onChange(!autostart.enabled)}
                     >
                       <span className="set-switch__thumb" aria-hidden="true" />
