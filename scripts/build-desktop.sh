@@ -79,5 +79,5 @@ if [ "$found" -eq 0 ]; then
 fi
 
 echo
-echo "==> portable exe (no installer): apps/desktop/src-tauri/target/release/todolist.exe"
+echo "==> portable exe (no installer): apps/desktop/src-tauri/target/release/kairos.exe"
 echo "DONE"

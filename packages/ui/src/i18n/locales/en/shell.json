@@ -68,10 +68,7 @@
     },
     "general": {
       "language": "Language",
-      "languageHint": "The interface language. Changes apply immediately.",
-      "weekStart": "Week starts on",
-      "weekStartValue": "Monday",
-      "weekStartFixed": "Fixed: calendar weeks are Monday–Sunday and cannot be changed yet."
+      "autostart": "Launch at startup"
     },
     "appearance": {
       "theme": "Theme",

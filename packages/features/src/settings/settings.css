@@ -486,3 +486,63 @@
     scale: 1;
   }
 }
+
+/* ---- 开关（开机自启动）--------------------------------------------------
+   36×20 的轨道 + 16px 滑块。开启时轨道填充 accent、滑块右移。
+   形状而不是颜色是主要信号：颜色在三种调色板下会变，位移不会。
+   ------------------------------------------------------------------------ */
+.set-switch {
+  position: relative;
+  flex: none;
+  inline-size: 36px;
+  block-size: 20px;
+  padding: 0;
+  border: 1px solid var(--tl-border-strong);
+  border-radius: var(--tl-radius-full);
+  background: var(--tl-surface-sunken, var(--tl-surface));
+  cursor: pointer;
+  transition:
+    background var(--tl-duration-fast) var(--tl-ease-standard),
+    border-color var(--tl-duration-fast) var(--tl-ease-standard);
+}
+
+.set-switch__thumb {
+  position: absolute;
+  inset-block-start: 1px;
+  inset-inline-start: 1px;
+  inline-size: 16px;
+  block-size: 16px;
+  border-radius: var(--tl-radius-full);
+  background: var(--tl-text-tertiary);
+  transition:
+    translate var(--tl-duration-fast) var(--tl-ease-standard),
+    background var(--tl-duration-fast) var(--tl-ease-standard);
+}
+
+.set-switch.is-on {
+  background: var(--tl-accent-strong);
+  border-color: var(--tl-accent-strong);
+}
+
+.set-switch.is-on .set-switch__thumb {
+  translate: 16px 0;
+  background: var(--tl-accent-contrast);
+}
+
+.set-switch:focus-visible {
+  outline: 2px solid var(--tl-accent);
+  outline-offset: 2px;
+}
+
+/* 浏览器开发模式没有 OS 条目可管：显示成不可用，而不是假装能开。 */
+.set-switch:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .set-switch,
+  .set-switch__thumb {
+    transition: none;
+  }
+}

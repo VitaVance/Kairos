@@ -26,6 +26,12 @@ export interface SettingsDialogProps {
   onPaletteChange: (palette: SettingsPalette) => void;
   /** App version string supplied by the host (build-time token). */
   version: string;
+  /**
+   * Boot-at-login state, owned by the host shell (the OS is the source of
+   * truth; the shell reads it on mount). `null` means the host has no such
+   * capability — the browser dev build — so the row renders disabled.
+   */
+  autostart?: { enabled: boolean; onChange: (enabled: boolean) => void } | null;
 }
 
 type Section = 'general' | 'appearance' | 'shortcuts' | 'about';
@@ -95,6 +101,7 @@ export function SettingsDialog({
   onModeChange,
   onPaletteChange,
   version,
+  autostart = null,
 }: SettingsDialogProps) {
   const { t, i18n } = useTranslation('shell');
   // Shortcut descriptions live in the `misc` catalog (shared with the sheet).
@@ -216,10 +223,17 @@ export function SettingsDialog({
                 </h3>
 
                 <div className="set-group">
+                  {/*
+                    Labels only. Each row already says what it is; a second line
+                    explaining "language switches immediately" or "the week
+                    always starts Monday" is a product footnote, not a setting.
+                    The week-start row in particular was a fixed value dressed
+                    as a control — no switch, no choice, just a statement that
+                    it cannot be changed. That is not a setting, so it is gone.
+                  */}
                   <div className="set-row">
                     <div className="set-row__text">
                       <span className="set-row__label">{t('settings.general.language')}</span>
-                      <span className="set-row__hint">{t('settings.general.languageHint')}</span>
                     </div>
                     <select
                       className="set-select tl-select"
@@ -235,14 +249,29 @@ export function SettingsDialog({
                     </select>
                   </div>
 
+                  {/*
+                    Boot-at-login. `role="switch"` rather than a checkbox: this
+                    is a setting the user flips and expects to persist, and the
+                    switch role announces that state without extra copy. The row
+                    is disabled — not hidden — in the browser dev build, so the
+                    user sees the capability exists instead of wondering why it
+                    vanishes between builds.
+                  */}
                   <div className="set-row">
                     <div className="set-row__text">
-                      <span className="set-row__label">{t('settings.general.weekStart')}</span>
-                      <span className="set-row__hint">{t('settings.general.weekStartFixed')}</span>
+                      <span className="set-row__label">{t('settings.general.autostart')}</span>
                     </div>
-                    <span className="set-row__value set-row__value--fixed">
-                      {t('settings.general.weekStartValue')}
-                    </span>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={autostart?.enabled ?? false}
+                      aria-label={t('settings.general.autostart')}
+                      className={`set-switch${autostart?.enabled ? ' is-on' : ''}`}
+                      disabled={autostart === null}
+                      onClick={() => autostart?.onChange(!autostart.enabled)}
+                    >
+                      <span className="set-switch__thumb" aria-hidden="true" />
+                    </button>
                   </div>
                 </div>
               </section>

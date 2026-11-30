@@ -56,6 +56,7 @@ import type { GlobalErrorEvent } from './ErrorBoundary';
 import { ThemeToggle } from './ThemeToggle';
 import { LanguageToggle } from './LanguageToggle';
 import { useAppearance, watchSystemTheme } from './theme';
+import { autostartAvailable, isAutostartEnabled, setAutostartEnabled } from './autostart';
 import { useReminders } from './useReminders';
 import { createListsApi } from '../composition';
 
@@ -209,6 +210,16 @@ function ShellBody({
   const services = useAppServices();
   const { t } = useTranslation('shell');
   const appearance = useAppearance();
+  // Boot-at-login: the OS entry is the source of truth, so read it once on mount
+  // and only write back when the user flips the switch. `null` in the browser
+  // dev build, where there is no OS entry to manage.
+  const [autostartOn, setAutostartOn] = useState<boolean | null>(
+    autostartAvailable ? false : null,
+  );
+  useEffect(() => {
+    if (!autostartAvailable) return;
+    void isAutostartEnabled().then(setAutostartOn);
+  }, []);
   // Hydrating the appearance store on first read applies both axes; keep the
   // OS light/dark subscription alive while the shell is mounted.
   useEffect(() => watchSystemTheme(), []);
@@ -737,6 +748,19 @@ function ShellBody({
         onModeChange={appearance.setMode}
         onPaletteChange={appearance.setPalette}
         version={APP_VERSION}
+        autostart={
+          autostartOn === null
+            ? null
+            : {
+                enabled: autostartOn,
+                onChange: (enabled) => {
+                  // Optimistically move the switch, then trust the OS reply:
+                  // a failed write snaps it back instead of lying.
+                  setAutostartOn(enabled);
+                  void setAutostartEnabled(enabled).then(setAutostartOn);
+                },
+              }
+        }
       />
 
       <DataTransferPanel

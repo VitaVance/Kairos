@@ -3,7 +3,7 @@
 本文说明如何把 Tauri 2 桌面应用打包成 Windows 安装包。目标产物有两种：
 
 - **MSI**（WiX 生成，适合企业批量分发 / 组策略部署）
-- **NSIS `-setup.exe`**（体积更小，适合普通用户直接双击安装，可自动引导安装 WebView2）
+- **NSIS `-setup.exe`**（体积更小，可自动引导安装 WebView2；perMachine 模式下双击会弹 UAC）
 
 两者可在一次构建中同时产出。
 
@@ -156,15 +156,23 @@ apps/desktop/src-tauri/target/release/
     "wix":  { "language": "zh-CN" },     // MSI 安装界面语言：简体中文
     "nsis": {
       "languages": ["SimpChinese", "English"],  // NSIS 支持中英双语
-      "installMode": "currentUser"              // 按用户安装，无需管理员权限
+      "installMode": "perMachine",              // 装到 Program Files，安装需提权
+      "installerHooks": "windows/nsis-hooks.nsh" // 卸载时保住数据库，见下
     }
   }
 }
 ```
 
-- `installMode: "currentUser"`：默认装到 `%LOCALAPPDATA%`，普通用户可直接安装，
-  卸载信息写入 `HKCU`。若需装到 `Program Files`（需管理员），改为 `"perMachine"` 或
-  `"both"`。
+- `installMode: "perMachine"`：装到 `C:\Program Files\Kairos`，安装时弹 UAC，
+  卸载信息写入 `HKLM`。静默安装（`/S`）必须提权，否则会失败——
+  `powershell Start-Process -Verb RunAs` 或管理员终端。
+  另一种是 `"currentUser"`，装到 `%LOCALAPPDATA%\Kairos`、无需提权，但程序
+  跟着用户配置文件走，C 盘换个用户就没了程序。
+- **`installerHooks` 不是可选项**：Tauri 的 NSIS 卸载器默认会执行
+  `RmDir /r "$APPDATA\${BUNDLEID}"`，即**删掉整个数据目录**——对本应用就是
+  `%APPDATA%\app.kairos.local\`，里面是 `kairos.db`。`nsis-hooks.nsh` 在卸载
+  前把数据库复制到临时目录、卸载后再放回，所以「卸载程序」不会再吞掉用户的
+  待办数据。删掉这一行等于把删库行为放回去。
 - 图标均已由 `tauri icon` 生成并**逐一核对存在**于 `apps/desktop/src-tauri/icons/`。
 - **保持 `identifier` 不变**：它决定了应用数据目录、单实例标识、MSI/WiX 识别，
   以及未来的自动更新校验；修改会导致用户数据与升级链断裂。
@@ -312,7 +320,7 @@ powershell -ExecutionPolicy Bypass -File scripts\sign-desktop.ps1 `
 "bundle": {
   "windows": {
     "wix":  { "language": "zh-CN" },
-    "nsis": { "languages": ["SimpChinese", "English"], "installMode": "currentUser" },
+    "nsis": { "languages": ["SimpChinese", "English"], "installMode": "perMachine" },
     // ↓ 本机可选启用：不要提交真实指纹
     "certificateThumbprint": "你的证书指纹(40位HEX)",
     "digestAlgorithm": "sha256",

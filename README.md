@@ -97,6 +97,7 @@ When an event is about to start you get a **Windows system notification**, not a
 - **Undo** — deleted or changed by mistake? `Ctrl+Z` brings it back
 - **Search** — `Ctrl+K` across every task and event
 - **Three palettes × light/dark** — switchable from the top-right corner
+- **Launch at startup** — optional, off by default; when on, a Windows sign-in restores it quietly to the tray
 - **Import / export** — full JSON backup round-trips; CSV for taking data elsewhere
 
 ---

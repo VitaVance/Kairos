@@ -68,10 +68,7 @@
     },
     "general": {
       "language": "语言",
-      "languageHint": "界面语言，切换后立即生效。",
-      "weekStart": "周起始日",
-      "weekStartValue": "周一",
-      "weekStartFixed": "固定为周一：日历周一律为周一至周日，暂不支持调整。"
+      "autostart": "开机自启动"
     },
     "appearance": {
       "theme": "主题",

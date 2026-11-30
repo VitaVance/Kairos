@@ -20,6 +20,12 @@ use tauri::{AppHandle, Manager, WindowEvent};
 /// 「退出」 would only hide the window — the classic "app won't die" trap.
 struct Exiting(AtomicBool);
 
+/// Argument carried only by the boot-at-login launch (`"<exe>" --autostart`).
+///
+/// The frontend reads it to decide whether to show the window or start in the
+/// tray. Kept in sync with `AUTOSTART_ARG` in `src/shell/autostart.ts`.
+const AUTOSTART_ARG: &str = "--autostart";
+
 /// Language tag the tray menu should render in, e.g. `"en"` or `"zh-CN"`.
 ///
 /// The tray lives in Rust and has no access to the webview's i18next instance,
@@ -85,6 +91,13 @@ pub fn run() {
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_opener::init())
+        // Boot-at-login. On Windows this writes an `HKCU\...\Run` value; the
+        // args below are what the login launch carries, so the webview can tell
+        // a boot launch (stay in the tray) from a user launch (show the window).
+        .plugin(tauri_plugin_autostart::init(
+            tauri_plugin_autostart::MacosLauncher::LaunchAgent,
+            Some(vec![AUTOSTART_ARG]),
+        ))
         .manage(Exiting(AtomicBool::new(false)))
         .manage(TrayLanguage(Mutex::new("en".to_string())))
         .invoke_handler(tauri::generate_handler![
@@ -94,6 +107,16 @@ pub fn run() {
             set_tray_language
         ])
         .setup(|app| {
+            // Boot-at-login launches should land in the tray, not pop a window
+            // over whatever the user is doing. Hiding here (in Rust, before the
+            // webview paints) is more reliable than asking JS to do it — the
+            // window would otherwise flash for a frame or two.
+            if std::env::args().any(|a| a == AUTOSTART_ARG) {
+                if let Some(window) = app.get_webview_window("main") {
+                    let _ = window.hide();
+                }
+            }
+
             // Closes hide the window: reminders are scheduled from the webview,
             // so exiting here would silently drop every pending reminder.
             let (show_label, quit_label) = tray_labels("en");

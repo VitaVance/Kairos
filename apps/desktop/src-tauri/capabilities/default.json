@@ -11,6 +11,7 @@
     "sql:allow-select",
     "sql:allow-close",
     "notification:default",
+    "autostart:default",
     "updater:default",
     "opener:allow-open-url"
   ]
