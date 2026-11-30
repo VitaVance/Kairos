@@ -2,6 +2,7 @@ export * from './domain/types.js';
 export * from './domain/task.js';
 export * from './domain/recurrence.js';
 export * from './domain/calendar.js';
+export * from './domain/item.js';
 export * from './shared/date.js';
 export * from './shared/version.js';
 export * from './ports/repository.js';
