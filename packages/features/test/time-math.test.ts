@@ -32,6 +32,16 @@ import {
 // to English so the assertions below are the translated values, not raw keys.
 initI18n('en');
 
+/**
+ * 所有跨天相关的断言都钉在这个时区上。
+ *
+ * 被测函数（`entryDaySpan` / `daySegments` / `minutesOfDay`）缺省用
+ * `APP_TIME_ZONE`，而它读的是**运行机器的时区**。CI 跑在 UTC、本机是
+ * UTC+8 —— 用例里写死 +08 的期望值，却不把时区传进去，就会在 CI 上
+ * 整体错位 8 小时。v0.4.0 的发布正是这样挂掉的：本地全绿，CI 4 条红。
+ */
+const TZ = 'Asia/Shanghai';
+
 describe('locale date helpers', () => {
   it('starts the weekday strip on Monday even for en, whose Intl data starts Sunday', () => {
     // en-US narrow labels begin "S" if you trust Intl's week start; walking
@@ -336,14 +346,19 @@ describe('entryTimeLabel', () => {
 describe('entryDaySpan / eachOccupiedDay', () => {
   // 时区固定成 +08:00 来断言，这样 UTC 时刻和本地日期差 8 小时这件事
   // 不会被机器时区掩盖（和上面 localDateKey 的用例同一个口径）。
-  const wrap = (iso: string) => localDateKey(iso, 'Asia/Shanghai');
+  //
+  // 必须显式传进每个被测函数：`entryDaySpan` / `daySegments` 缺省用
+  // `APP_TIME_ZONE`，而它读的是运行机器的时区。CI 跑在 UTC，本机是
+  // UTC+8 —— 不传时区的断言在 CI 上会全部错位 8 小时（v0.4.0 发布时
+  // 就是这样挂掉的）。
+  const wrap = (iso: string) => localDateKey(iso, TZ);
 
   it('spans both days for an evening→morning event', () => {
     // 2026-11-26 22:00 → 11-27 10:00（+08:00）
     const span = entryDaySpan({
       startAt: '2026-11-26T14:00:00.000Z' as Instant,
       endAt: '2026-11-27T02:00:00.000Z' as Instant,
-    });
+    }, TZ);
     expect(wrap('2026-11-26T14:00:00.000Z')).toBe('2026-11-26');
     expect(span.first).toBe('2026-11-26');
     expect(span.last).toBe('2026-11-27');
@@ -355,7 +370,7 @@ describe('entryDaySpan / eachOccupiedDay', () => {
     const span = entryDaySpan({
       startAt: '2026-11-26T02:00:00.000Z' as Instant, // 11-26 10:00 +08
       endAt: '2026-11-26T16:00:00.000Z' as Instant, // 11-27 00:00 +08
-    });
+    }, TZ);
     expect(span.first).toBe('2026-11-26');
     expect(span.last).toBe('2026-11-26');
     expect(eachOccupiedDay(span)).toEqual(['2026-11-26']);
@@ -366,7 +381,7 @@ describe('entryDaySpan / eachOccupiedDay', () => {
     const span = entryDaySpan({
       startAt: '2026-11-26T02:00:00.000Z' as Instant,
       endAt: '2026-11-26T15:59:59.000Z' as Instant, // 11-26 23:59:59 +08
-    });
+    }, TZ);
     expect(eachOccupiedDay(span)).toEqual(['2026-11-26']);
   });
 
@@ -374,7 +389,7 @@ describe('entryDaySpan / eachOccupiedDay', () => {
     const span = entryDaySpan({
       startAt: '2026-11-27T02:00:00.000Z' as Instant, // 11-27 10:00 +08
       endAt: '2026-11-26T14:00:00.000Z' as Instant, // 11-26 22:00 +08
-    });
+    }, TZ);
     // 起止倒挂时以**开始日**为准，条目仍然看得见（否则它从日历上消失，
     // 用户永远发现不了这条坏数据）。
     expect(span.last).toBe(span.first);
@@ -385,7 +400,7 @@ describe('entryDaySpan / eachOccupiedDay', () => {
     const span = entryDaySpan({
       startAt: '2026-11-26T16:00:00.000Z' as Instant, // 11-27 00:00 +08
       endAt: '2026-11-29T16:00:00.000Z' as Instant, // 11-30 00:00 +08
-    });
+    }, TZ);
     expect(eachOccupiedDay(span)).toEqual(['2026-11-27', '2026-11-28', '2026-11-29']);
   });
 
@@ -414,19 +429,19 @@ describe('daySegments — 跨天条目按列切段', () => {
   };
 
   it('produces one segment per occupied day', () => {
-    const segs = daySegments(overnight);
+    const segs = daySegments(overnight, undefined, TZ);
     expect(segs.map((s) => s.day)).toEqual(['2026-11-26', '2026-11-27']);
   });
 
   it('head segment starts at the real minute and runs to end of day', () => {
-    const [head] = daySegments(overnight);
+    const [head] = daySegments(overnight, undefined, TZ);
     expect(head!.start).toBe(22 * 60);
     expect(head!.end).toBe(MINUTES_PER_DAY);
     expect(head!.first).toBe(true);
   });
 
   it('tail segment starts at midnight and ends at the real minute', () => {
-    const tail = daySegments(overnight)[1];
+    const tail = daySegments(overnight, undefined, TZ)[1];
     expect(tail!.start).toBe(0);
     expect(tail!.end).toBe(10 * 60);
     expect(tail!.first).toBe(false);
@@ -437,7 +452,7 @@ describe('daySegments — 跨天条目按列切段', () => {
     const segs = daySegments({
       startAt: '2026-11-26T14:00:00.000Z' as Instant, // 11-26 22:00
       endAt: '2026-11-26T16:00:00.000Z' as Instant, // 11-27 00:00（排他）
-    });
+    }, undefined, TZ);
     expect(segs.map((s) => s.day)).toEqual(['2026-11-26']);
   });
 
@@ -445,7 +460,7 @@ describe('daySegments — 跨天条目按列切段', () => {
     const segs = daySegments({
       startAt: '2026-11-26T14:00:00.000Z' as Instant, // 11-26 22:00
       endAt: '2026-11-28T02:00:00.000Z' as Instant, // 11-28 10:00
-    });
+    }, undefined, TZ);
     expect(segs.map((s) => s.day)).toEqual(['2026-11-26', '2026-11-27', '2026-11-28']);
     const middle = segs[1]!;
     expect(middle.start).toBe(0);
@@ -457,7 +472,7 @@ describe('daySegments — 跨天条目按列切段', () => {
     const segs = daySegments({
       startAt: '2026-11-26T06:00:00.000Z' as Instant, // 11-26 14:00
       endAt: '2026-11-26T07:00:00.000Z' as Instant, // 11-26 15:00
-    });
+    }, undefined, TZ);
     expect(segs).toHaveLength(1);
     expect(segs[0]).toMatchObject({ day: '2026-11-26', start: 14 * 60, end: 15 * 60, first: true });
   });
@@ -466,7 +481,7 @@ describe('daySegments — 跨天条目按列切段', () => {
     const segs = daySegments({
       startAt: '2026-11-26T06:00:00.000Z' as Instant,
       endAt: '2026-11-26T06:01:00.000Z' as Instant,
-    });
+    }, undefined, TZ);
     expect(segs[0]!.end - segs[0]!.start).toBeGreaterThanOrEqual(15);
   });
 });

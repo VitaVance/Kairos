@@ -402,10 +402,11 @@ export interface DaySegment {
 export function daySegments(
   entry: Pick<CalendarEntry, 'startAt' | 'endAt'>,
   minDuration = 15,
+  timeZone: string = APP_TIME_ZONE,
 ): DaySegment[] {
-  const span = entryDaySpan(entry);
-  const startMin = minutesOfDay(entry.startAt);
-  const endMin = minutesOfDay(entry.endAt);
+  const span = entryDaySpan(entry, timeZone);
+  const startMin = minutesOfDay(entry.startAt, timeZone);
+  const endMin = minutesOfDay(entry.endAt, timeZone);
   const out: DaySegment[] = [];
   for (const day of eachOccupiedDay(span)) {
     const isFirst = day === span.first;
