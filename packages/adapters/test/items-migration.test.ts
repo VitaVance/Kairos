@@ -127,7 +127,7 @@ interface ItemRowShape {
   status: string;
 }
 
-async function items(d: SqlDriver): Promise<ItemRowShape[]> {
+async function items(d: SqlDriver): Promise<readonly ItemRowShape[]> {
   return d.query<ItemRowShape>('SELECT * FROM items ORDER BY id');
 }
 
@@ -238,7 +238,7 @@ describe('v6 — 任务与日程合成 items', () => {
     await insertEvent(d, {
       id: 'event_allday',
       startAt: localInstant(0),
-      endAt: localInstant(0, '2026-11-27'),
+      endAt: localInstant(0, '2026-11-27' as LocalDate),
       allDay: true,
     });
 

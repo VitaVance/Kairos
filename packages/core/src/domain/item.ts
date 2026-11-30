@@ -64,6 +64,17 @@ export interface Item {
 }
 
 /**
+ * 创建一条条目。字段与 `Item` 同形，去掉由存储决定的那些
+ * （id、三个时间戳）。`granularity` 默认 `none`，所以最简创建是
+ * 「给个清单和标题」—— 和用户的心智一致：先记下来，再决定说到多细。
+ */
+export type NewItem = Pick<Item, 'listId' | 'title'> &
+  Partial<Omit<Item, 'id' | 'listId' | 'title' | 'createdAt' | 'updatedAt'>>;
+
+/** 改一条条目。`id` 与时间戳不可改。 */
+export type ItemPatch = Partial<Omit<Item, 'id' | 'createdAt' | 'updatedAt'>>;
+
+/**
  * 把一条历史任务读成条目。
  *
  * 这是 v6 迁移的**唯一**规则来源 —— 迁移 SQL 和内存适配器都调它，
