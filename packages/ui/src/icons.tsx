@@ -137,13 +137,6 @@ export const ClockIcon = (p: IconProps) => (
   </Svg>
 );
 
-export const BellIcon = (p: IconProps) => (
-  <Svg {...p}>
-    <path d="M10.27 21a2 2 0 0 0 3.46 0" />
-    <path d="M3.26 15.32A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.68C19.41 13.97 18 12.29 18 8A6 6 0 0 0 6 8c0 4.29-1.41 5.97-2.74 7.32" />
-  </Svg>
-);
-
 /* ---------------------------------------------------------------------------
  * Time ladder — one glyph per rung (ADR 0004 §2)
  *
@@ -179,14 +172,6 @@ export const TimeClockIcon = ClockIcon;
 export const TimeNoneIcon = (p: IconProps) => (
   <Svg {...p}>
     <path d="M6 12h12" />
-  </Svg>
-);
-
-export const HelpIcon = (p: IconProps) => (
-  <Svg {...p}>
-    <circle cx="12" cy="12" r="9" />
-    <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" />
-    <path d="M12 17h.01" />
   </Svg>
 );
 

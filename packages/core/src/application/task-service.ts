@@ -169,7 +169,7 @@ export class TaskService {
   }
 
   /**
-   * One-time correction for the old click-to-roll bug.
+   * Correction for the old click-to-roll bug.
    *
    * Before this fix, every completion of a recurring task advanced its due date
    * a period and left it open. A user who clicked repeatedly drove the date
@@ -183,6 +183,9 @@ export class TaskService {
    * drifts, and an overdue row (drift negative) is never repaired.
    *
    * Returns the rows that were rewritten, so the boot path can log/report them.
+   *
+   * Note: clamping several runaway copies of one series can land them all on
+   * the same date; `dedupeOpenRecurrences()` runs afterwards to keep one.
    */
   async repairRunawayRecurrences(today?: LocalDate): Promise<readonly Task[]> {
     const now = this.deps.clock.now();
@@ -214,6 +217,67 @@ export class TaskService {
 
     return repaired;
   }
+
+  /**
+   * Collapse duplicate open occurrences of one recurring series.
+   *
+   * The old click-to-roll bug — and, for dates already on the rule's grid, the
+   * repair pass above, which clamps every runaway copy onto the *same* honest
+   * date — could leave several open rows of one series (same list, title and
+   * rule) at different dates. `hasOpenOccurrence()` only stops a same-day
+   * duplicate, so it cannot see these: each runaway row had a different date.
+   * This is the backstop that removes them.
+   *
+   * Identity is `(listId, title, recurrence)`, compared by value via
+   * `sameRecurrence` so key order and duplicate weekdays do not split a series,
+   * while two tasks that share a title but not a rule stay separate. Only open
+   * rows with a valid rule and a due date are candidates: completed copies are
+   * history, and an undated row has no occurrence date to rank.
+   *
+   * Keeps the earliest-dated copy and deletes the rest (ties broken by creation
+   * order, then id, so the survivor never depends on store iteration order).
+   * Idempotent — a second run finds at most one open row per series. Returns the
+   * deleted rows so the boot path can log their id + title for recovery.
+   */
+  async dedupeOpenRecurrences(): Promise<readonly Task[]> {
+    const groups: Array<{
+      listId: ListId;
+      title: string;
+      recurrence: Recurrence;
+      tasks: Task[];
+    }> = [];
+
+    for (const task of await this.deps.uow.tasks.list()) {
+      if (task.status !== 'open') continue;
+      const rule = task.recurrence;
+      if (rule === null || !isValidRecurrence(rule)) continue;
+      if (task.dueDate === null) continue;
+
+      let group = groups.find(
+        (g) =>
+          g.listId === task.listId &&
+          g.title === task.title &&
+          sameRecurrence(g.recurrence, rule),
+      );
+      if (group === undefined) {
+        group = { listId: task.listId, title: task.title, recurrence: rule, tasks: [] };
+        groups.push(group);
+      }
+      group.tasks.push(task);
+    }
+
+    const removed: Task[] = [];
+    for (const group of groups) {
+      if (group.tasks.length < 2) continue;
+      const sorted = [...group.tasks].sort(compareOccurrence);
+      for (const task of sorted.slice(1)) {
+        await this.deps.uow.tasks.remove(task.id);
+        removed.push(task);
+      }
+    }
+    return removed;
+  }
+
   /** Moving a task between quadrants flips its two boolean axes. */
   async moveToQuadrant(id: TaskId, quadrant: Quadrant): Promise<Task> {
     await this.require(id);
@@ -495,6 +559,22 @@ function sameRecurrence(a: Recurrence | null, b: Recurrence | null): boolean {
 /** Whole days from `a` to `b` (positive when `b` is later). */
 function daysBetween(a: LocalDate, b: LocalDate): number {
   return daysFromToday(b, a);
+}
+
+/**
+ * Deterministic order for picking the survivor among duplicate occurrences:
+ * earliest due date first, then the oldest row (creation time, then id). The
+ * date is the user-visible one; the tie-breakers only keep the choice stable
+ * when several copies share it, so a re-run never picks a different survivor.
+ */
+function compareOccurrence(a: Task, b: Task): number {
+  const aDate = a.dueDate ?? '';
+  const bDate = b.dueDate ?? '';
+  if (aDate !== bDate) return aDate < bDate ? -1 : 1;
+  const aCreated = Date.parse(a.createdAt);
+  const bCreated = Date.parse(b.createdAt);
+  if (aCreated !== bCreated) return aCreated - bCreated;
+  return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
 }
 
 /** Safety valve: how many occurrences a single walk may step over. */

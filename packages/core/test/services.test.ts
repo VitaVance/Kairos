@@ -417,3 +417,133 @@ describe('TaskService runaway recurrence repair', () => {
     expect((await h.uow.items!.get(task.id))?.dueDate).toBe('2027-05-14');
   });
 });
+
+describe('TaskService dedupeOpenRecurrences', () => {
+  const WEEKLY_FRIDAY: Recurrence = { frequency: 'weekly', interval: 1, weekdays: [4] };
+
+  async function setup() {
+    const h = makeHarness();
+    const work = await new ListService(h.deps).create({ name: '工作', color: '#5b8def' });
+    const tasks = new TaskService(h.deps);
+    return { h, tasks, listId: work.id };
+  }
+
+  /** Create one open occurrence of `title` on `date` with `recurrence`. */
+  async function addOccurrence(
+    h: ReturnType<typeof makeHarness>,
+    tasks: TaskService,
+    listId: ListId,
+    date: LocalDate,
+    title: string,
+    recurrence: Recurrence,
+  ): Promise<Task> {
+    const created = await tasks.createInbox(title, listId);
+    await h.uow.tasks.update(
+      created.id,
+      {
+        dueDate: date,
+        dueAt: startOfDay(date),
+        allDay: true,
+        recurrence,
+      },
+      h.now,
+    );
+    return (await h.uow.tasks.get(created.id))!;
+  }
+
+  it('keeps the earliest open copy and deletes the rest of one series', async () => {
+    const { h, tasks, listId } = await setup();
+    const base = await tasks.createInbox('每周五：复盘一周', listId);
+    await tasks.setRecurrence(base.id, WEEKLY_FRIDAY);
+    // The reported corruption: three open copies marched into 2027.
+    const later2 = await addOccurrence(h, tasks, listId, '2027-03-05' as LocalDate, base.title, WEEKLY_FRIDAY);
+    const later1 = await addOccurrence(h, tasks, listId, '2027-03-12' as LocalDate, base.title, WEEKLY_FRIDAY);
+    await h.uow.tasks.update(
+      base.id,
+      { dueDate: '2027-02-26' as LocalDate, dueAt: startOfDay('2027-02-26' as LocalDate), allDay: true },
+      h.now,
+    );
+    const earliest = (await h.uow.tasks.get(base.id))!;
+
+    const removed = await tasks.dedupeOpenRecurrences();
+    expect(removed.map((t) => t.id).sort()).toEqual([later1.id, later2.id].sort());
+
+    const remaining = await h.uow.tasks.list();
+    expect(remaining).toHaveLength(1);
+    expect(remaining[0]!.id).toBe(earliest.id);
+    expect(remaining[0]!.dueDate).toBe('2027-02-26');
+  });
+
+  it('does not merge tasks that share a title but differ in rule', async () => {
+    const { h, tasks, listId } = await setup();
+    const weekly = await tasks.createInbox('每周五：复盘一周', listId);
+    await tasks.setRecurrence(weekly.id, WEEKLY_FRIDAY);
+    await h.uow.tasks.update(
+      weekly.id,
+      { dueDate: '2027-02-26' as LocalDate, dueAt: startOfDay('2027-02-26' as LocalDate), allDay: true },
+      h.now,
+    );
+    const daily = await tasks.createInbox('每周五：复盘一周', listId);
+    await tasks.setRecurrence(daily.id, { frequency: 'daily', interval: 1 });
+    await h.uow.tasks.update(
+      daily.id,
+      { dueDate: '2027-02-27' as LocalDate, dueAt: startOfDay('2027-02-27' as LocalDate), allDay: true },
+      h.now,
+    );
+
+    expect(await tasks.dedupeOpenRecurrences()).toHaveLength(0);
+    expect(await h.uow.tasks.list()).toHaveLength(2);
+  });
+
+  it('ignores and never deletes completed copies', async () => {
+    const { h, tasks, listId } = await setup();
+    const open = await tasks.createInbox('每周五：复盘一周', listId);
+    await tasks.setRecurrence(open.id, WEEKLY_FRIDAY);
+    await h.uow.tasks.update(
+      open.id,
+      { dueDate: '2027-02-26' as LocalDate, dueAt: startOfDay('2027-02-26' as LocalDate), allDay: true },
+      h.now,
+    );
+    const done = await addOccurrence(h, tasks, listId, '2027-01-01' as LocalDate, open.title, WEEKLY_FRIDAY);
+    await h.uow.tasks.update(done.id, { status: 'done', completedAt: h.now }, h.now);
+
+    // A single open row is a no-op; the earlier, completed one is history.
+    expect(await tasks.dedupeOpenRecurrences()).toHaveLength(0);
+    expect((await h.uow.tasks.get(open.id))?.status).toBe('open');
+    expect((await h.uow.tasks.get(done.id))?.status).toBe('done');
+  });
+
+  it('writes nothing when the series has a single copy', async () => {
+    const { h, tasks, listId } = await setup();
+    const task = await tasks.createInbox('每周五：复盘一周', listId);
+    await tasks.setRecurrence(task.id, WEEKLY_FRIDAY);
+    await h.uow.tasks.update(
+      task.id,
+      { dueDate: '2027-02-26' as LocalDate, dueAt: startOfDay('2027-02-26' as LocalDate), allDay: true },
+      h.now,
+    );
+    const before = await h.uow.tasks.get(task.id);
+
+    expect(await tasks.dedupeOpenRecurrences()).toHaveLength(0);
+    const after = await h.uow.tasks.get(task.id);
+    expect(after).toEqual(before);
+  });
+
+  it('is idempotent: a second run changes nothing', async () => {
+    const { h, tasks, listId } = await setup();
+    const base = await tasks.createInbox('每周五：复盘一周', listId);
+    await tasks.setRecurrence(base.id, WEEKLY_FRIDAY);
+    await h.uow.tasks.update(
+      base.id,
+      { dueDate: '2027-02-26' as LocalDate, dueAt: startOfDay('2027-02-26' as LocalDate), allDay: true },
+      h.now,
+    );
+    await addOccurrence(h, tasks, listId, '2027-03-05' as LocalDate, base.title, WEEKLY_FRIDAY);
+    await addOccurrence(h, tasks, listId, '2027-03-12' as LocalDate, base.title, WEEKLY_FRIDAY);
+
+    expect(await tasks.dedupeOpenRecurrences()).toHaveLength(2);
+    const snapshot = await h.uow.tasks.list();
+    expect(await tasks.dedupeOpenRecurrences()).toHaveLength(0);
+    expect(await h.uow.tasks.list()).toEqual(snapshot);
+  });
+});

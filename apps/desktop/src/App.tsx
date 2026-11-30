@@ -48,7 +48,7 @@ const notifier: Notifier | undefined = isTauri() ? createTauriNotifier() : undef
  */
 const updateChecker = isTauri() ? createTauriUpdateChecker() : null;
 
-/** Boot: Temporal → storage → seed → one-time data repair. */
+/** Boot: Temporal → storage → seed → idempotent data repair. */
 async function boot(): Promise<Booted> {
   await initTemporal();
   const storage = await createStorage({ ids });
@@ -60,7 +60,7 @@ async function boot(): Promise<Booted> {
    * content and are never retranslated when the user switches later.
    */
   await seedDemoData({ uow: storage.uow, clock, ids, language: resolveInitialLanguage() });
-  await repairRunawayRecurringDates(storage.uow);
+  await repairRecurringData(storage.uow);
   const lists = await storage.uow.lists.list();
   return {
     storage,
@@ -70,44 +70,41 @@ async function boot(): Promise<Booted> {
 }
 
 /**
- * One-time correction for the old recurring-completion bug, which advanced a
- * repeating task's due date on every click and could push it years out.
+ * Repair passes for the old recurring-completion bug, which advanced a
+ * repeating task's due date on every click and could push it years out, and
+ * left several open copies of one series behind.
  *
- * Gated on a marker in the database's `settings` table, so it runs exactly
- * once per installation: a user who *later* deliberately schedules a repeating
- * task months ahead must not have it clamped on the next start. The write
- * happens before the first list read, so the corrupt date is never rendered.
+ * Two steps, both idempotent and therefore run on every boot — there is no
+ * one-shot marker any more:
+ *  1. `repairRunawayRecurrences` clamps a single runaway date to the rule's
+ *     nearest occurrence. A user who deliberately schedules a repeating task a
+ *     few weeks ahead is below its drift threshold and keeps the date.
+ *  2. `dedupeOpenRecurrences` keeps only the earliest open copy of one series
+ *     (list, title, rule) and deletes the rest. This is what collapses the
+ *     dates that step 1 can funnel onto the same honest occurrence.
  *
- * Storage that exposes no settings (a hand-written fake) is skipped — there is
- * nothing to record the marker in, so repeating the pass forever would be the
- * only alternative.
+ * Running before the first list read means a corrupt or duplicate row is never
+ * rendered. Both passes no-op on clean data, so the cost is one list read.
  */
-const RECURRENCE_REPAIR_KEY = 'repair.recurring-runaway-dates.v1';
-
-interface SettingsStore {
-  get(key: string): Promise<string | null>;
-  set(key: string, value: string): Promise<void>;
-}
-
-async function repairRunawayRecurringDates(uow: StorageHandle['uow']): Promise<void> {
-  const store = (uow as { settings?: Partial<SettingsStore> }).settings;
-  if (typeof store?.get !== 'function' || typeof store.set !== 'function') return;
-  if ((await store.get(RECURRENCE_REPAIR_KEY)) !== null) return;
-
+async function repairRecurringData(uow: StorageHandle['uow']): Promise<void> {
   try {
-    const repaired = await new TaskService({ uow, clock, ids }).repairRunawayRecurrences();
+    const service = new TaskService({ uow, clock, ids });
+    const repaired = await service.repairRunawayRecurrences();
     if (repaired.length > 0) {
       console.info(
         `[repair] 已把 ${repaired.length} 条重复任务的错误日期修正到最近一次:`,
         repaired.map((task) => `${task.title} → ${task.dueDate}`).join(', '),
       );
     }
-    // Marker after the pass, so a throw leaves it unset and the next boot
-    // retries. The pass is idempotent, so a retry after a marker-write failure
-    // repairs nothing and simply records the marker.
-    await store.set(RECURRENCE_REPAIR_KEY, clock.now());
+    const removed = await service.dedupeOpenRecurrences();
+    if (removed.length > 0) {
+      console.info(
+        `[repair] 已删除 ${removed.length} 条重复的重复任务副本（保留每组日期最早的一条）:`,
+        removed.map((task) => `${task.id} ${task.title} ${task.dueDate}`).join(', '),
+      );
+    }
   } catch (error) {
-    // A data repair must never brick startup. The bad date stays visible for
+    // A data repair must never brick startup. The bad row stays visible for
     // one more session, which is strictly better than a boot screen.
     console.error('[repair] 修正历史日期失败，本次跳过', error);
   }
