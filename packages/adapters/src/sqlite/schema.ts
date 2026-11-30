@@ -158,6 +158,12 @@ export const migrations: readonly Migration[] = [
        */
       `CREATE TABLE IF NOT EXISTS items (
         id           TEXT PRIMARY KEY NOT NULL,
+        /*
+          list_id 可空，和 events 保持一致。
+          一条没有清单的日程是合法的（v1 的 ON DELETE SET NULL 会造出它），
+          而把它在迁移里丢掉就是丢用户数据。渲染层已经能处理：
+          colorOfList 找不到清单时回退到主题色。
+        */
         list_id      TEXT REFERENCES lists(id) ON DELETE CASCADE,
         title        TEXT NOT NULL,
         notes        TEXT NOT NULL DEFAULT '',

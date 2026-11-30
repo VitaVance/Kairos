@@ -4,6 +4,7 @@
 // putting it only here is what shipped a CONSOLE-subsystem exe whose window
 // closing killed the whole app.
 
+mod backup;
 mod update;
 
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -88,6 +89,8 @@ pub fn run() {
         .manage(TrayLanguage(Mutex::new("en".to_string())))
         .invoke_handler(tauri::generate_handler![
             update::read_update_manifest,
+            backup::backup_copy_db_file,
+            backup::backup_db_file_exists,
             set_tray_language
         ])
         .setup(|app| {

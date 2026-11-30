@@ -75,6 +75,9 @@ importers:
       vite:
         specifier: ^7.1.0
         version: 7.3.8(@types/node@26.6.6)
+      vitest:
+        specifier: ^3.2.4
+        version: 3.2.7(@types/node@26.6.6)(supports-color@7.2.0)
 
   apps/mobile:
     dependencies:
