@@ -86,6 +86,21 @@ export function dueGroupOf(
 }
 
 /**
+ * Which tasks belong on the flat list.
+ *
+ * 只放**还没做完**的事。这条原来漏了：一件昨天打勾的任务和一件真正逾期的
+ * 任务一起躺在「已逾期」组里，一条划掉的行顶着红色过期徽标 —— 真机截图里
+ * 就是这么显示的（「完成：整理上周纪要」）。完成的事自有去处：四象限卡底部
+ * 那行「已完成 N」。
+ *
+ * `dueGroupOf` 的契约是「按日期分组」，它不该替调用方判断完成态；过滤属于
+ * 进这一屏之前的那一步，所以它单独一个函数。
+ */
+export function flatListTasks(tasks: readonly Task[]): readonly Task[] {
+  return tasks.filter((task) => task.status === 'open');
+}
+
+/**
  * Pure grouping used by `TaskListScreen`.
  *
  * Tasks are bucketed by due date, each bucket is ordered with core's

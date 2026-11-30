@@ -85,7 +85,6 @@ export function QuickAdd({ onCreated, today = todayLocal() }: QuickAddProps) {
         value={value}
         onChange={setValue}
         onSubmit={() => void submit(value)}
-        leadingIcon={<PlusIcon />}
         placeholder={t('quickAdd.placeholder')}
         label={t('quickAdd.label')}
         aria-keyshortcuts="Enter"

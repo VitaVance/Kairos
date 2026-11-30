@@ -17,6 +17,7 @@ import {
   ShortcutHelp,
   TaskDetailPanel,
   TaskListScreen,
+  flatListTasks,
   TimelineView,
   UndoProvider,
   ViewSwitcher,
@@ -229,11 +230,13 @@ function ShellBody({
   // compared here: today is offset 0 and recent is the inclusive span 0…6.
   const flatView = taskListMode || filter.kind === 'today' || filter.kind === 'recent';
   const flatTasks = useMemo(() => {
-    if (taskListMode) return tasks ?? [];
+    // 已完成的行不进这块清单 —— 规则在 `flatListTasks` 里，和它的反证一起测。
+    const candidates = flatListTasks(tasks ?? []);
+    if (taskListMode) return candidates;
     if (filter.kind !== 'today' && filter.kind !== 'recent') return [];
     const lastOffset = filter.kind === 'today' ? 0 : 6;
     const lastDay = addDays(today, lastOffset);
-    return (tasks ?? []).filter((task) => {
+    return candidates.filter((task) => {
       if (task.dueDate === null) return false;
       return daysFromToday(task.dueDate, today) >= 0 && daysFromToday(task.dueDate, lastDay) <= 0;
     });

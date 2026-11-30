@@ -2,7 +2,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import type { Instant, LocalDate, Task, TaskId } from '@todolist/core';
 import { localDateOf } from '@todolist/core';
 import { initI18n } from '@todolist/ui';
-import { dueGroupOf, groupTasksByDue } from '../src/task/TaskListScreen';
+import { dueGroupOf, flatListTasks, groupTasksByDue } from '../src/task/TaskListScreen';
 
 const EN = 'en';
 
@@ -182,5 +182,38 @@ describe('dueGroupOf — 时钟比日期更细时以时钟为准', () => {
     expect(groups.map((g) => g.key)).toEqual(['overdue', 'today']);
     expect(groups[0]!.tasks.map((t) => t.id)).toEqual(['e']);
     expect(groups[1]!.tasks.map((t) => t.id)).toEqual(['f']);
+  });
+});
+
+/*
+ * 已完成的行不能进扁平清单。
+ *
+ * 「完成：整理上周纪要」在真机截图里躺在「已逾期」组里，还顶着红色过期
+ * 徽标 —— 一条划掉的行反过来指控用户迟到。下面第二条是那条真机状态的
+ * 反证：把同一批任务原样交给 `groupTasksByDue`，它会诚实地把完成的行分进
+ * overdue，这正是过滤必须发生在它之前的原因。
+ */
+describe('flatListTasks — 只有未完成的事进扁平清单', () => {
+  const today = localDateOf('2026-09-09T10:00:00.000Z' as Instant) as LocalDate;
+  const yesterday = Date.parse(`${today}T00:00:00.000Z`) - 86_400_000;
+  const pastDate = new Date(yesterday).toISOString().slice(0, 10) as LocalDate;
+
+  const openTask = task('open-1', pastDate, { status: 'open' });
+  const doneTask = task('done-1', pastDate, { status: 'done', completedAt: NOW });
+
+  it('drops completed tasks and keeps open ones', () => {
+    expect(flatListTasks([openTask, doneTask]).map((t) => t.id)).toEqual(['open-1']);
+  });
+
+  it('the unfiltered grouping is what produced the bug — this is the counter-proof', () => {
+    const groups = groupTasksByDue([openTask, doneTask], today, (k) => k);
+    const overdue = groups.find((g) => g.key === 'overdue');
+    expect(overdue?.tasks.map((t) => t.id)).toContain('done-1');
+  });
+
+  it('after filtering, the overdue group holds only something genuinely late', () => {
+    const groups = groupTasksByDue(flatListTasks([openTask, doneTask]), today, (k) => k);
+    const overdue = groups.find((g) => g.key === 'overdue');
+    expect(overdue?.tasks.map((t) => t.id)).toEqual(['open-1']);
   });
 });
