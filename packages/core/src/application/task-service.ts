@@ -247,7 +247,10 @@ export class TaskService {
       tasks: Task[];
     }> = [];
 
-    for (const task of await this.deps.uow.tasks.list()) {
+    // 读 items —— 不是旧的 tasks 表。v6 之后 tasks 只是迁移源，往那里去重
+    // 等于对着一面空墙干活（真实数据全在 items 里）。
+    for (const item of await this.items().list({ blocksTime: false })) {
+      const task = taskFromItem(item);
       if (task.status !== 'open') continue;
       const rule = task.recurrence;
       if (rule === null || !isValidRecurrence(rule)) continue;
@@ -271,7 +274,7 @@ export class TaskService {
       if (group.tasks.length < 2) continue;
       const sorted = [...group.tasks].sort(compareOccurrence);
       for (const task of sorted.slice(1)) {
-        await this.deps.uow.tasks.remove(task.id);
+        await this.items().remove(task.id);
         removed.push(task);
       }
     }
