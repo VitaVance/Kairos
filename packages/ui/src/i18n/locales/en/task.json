@@ -119,7 +119,7 @@
     "openHint": "Edit task"
   },
   "quickAdd": {
-    "placeholder": "Add a task, press Enter (/重要, /紧急, @14:00)",
+    "placeholder": "Add a task",
     "label": "Quick add task",
     "noList": "There's no list to add this task to.",
     "failed": "Couldn't add the task. Please try again."

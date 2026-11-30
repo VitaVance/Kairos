@@ -119,7 +119,7 @@
     "openHint": "编辑任务"
   },
   "quickAdd": {
-    "placeholder": "添加任务，回车确认（/重要 /紧急 @14:00）",
+    "placeholder": "添加任务",
     "label": "快速添加任务",
     "noList": "没有可用的清单，无法创建任务",
     "failed": "添加任务失败，请重试"

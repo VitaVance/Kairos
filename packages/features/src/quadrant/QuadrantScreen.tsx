@@ -18,8 +18,6 @@ import { useTasks } from '../data/useTasks';
 import { useAppServices } from '../services';
 import { useNowInstant } from '../shared/useNow';
 import { dragVerdict } from './drag-verdict';
-import { nextIntoQ1 } from './next-into-q1';
-import { formatDue } from '../task/due-label';
 import { useToast } from '../undo/UndoProvider';
 import { QuadrantRow, QUADRANT_DRAG_MIME } from './QuadrantRow';
 
@@ -80,11 +78,10 @@ function byMostRecent(first: Task, second: Task): number {
 /**
  * 一件任务真正「变迟」的那一刻。
  *
- * `dueAt` 对 day / period 任务是伪造的本地午夜（见 `duePrecisionOf` 的注释），
- * 拿它当截止点会得出「今天的事在今天 00:00 就过期了」。所以这里必须按精度
- * 分别取边界 —— 与 `isOverdue` / `urgencyOf` 用的是同一条线，不另算一套。
+ * 只给 `nextIntoQ1()` 的测试用；这一屏已经不显示那条预告了。
+ * 逻辑本身仍然对 —— 按精度分别取边界，与 `isOverdue` / `urgencyOf` 同一条线。
  */
-function deadlineOf(task: Task): Instant | null {
+export function deadlineOf(task: Task): Instant | null {
   if (task.dueDate === null) {
     return task.dueAt;
   }
@@ -279,28 +276,19 @@ export function QuadrantScreen({ lists, today, onOpenTask, listId = null }: Quad
     return <EmptyState message={t('quadrant.loadErrorTitle')} hint={t('quadrant.loadErrorHint')} />;
 
   /*
-   * ADR 0007 决策 5：卡片移动只有用户盯着的那一秒看得见。
+   * ADR 0007 决策 5 原本在这里放一条「下一件进 Q1：…」的预告条。
    *
-   * 他早上打开板子看到的是此刻的状态，去倒杯咖啡回来，某件事已经悄悄
-   * 从 Q2 掉进 Q1。提前把「下一次翻转」说出来，比事后补一个动画有用 ——
-   * 而且它不需要用户正好在看。
+   * 删掉的理由不是它没用，而是它**替用户说了一句他已经能从行上读到的话**：
+   * 那一行本来就在板上，时间徽标就写「今天 15:30」，时钟到点它自己会进 Q1。
+   * 多出来的那一条横贯整块板的说明句，占着板子上最贵的一行空间，只重复了
+   * 一件已有的信息。产品不该解释自己。
+   *
+   * `nextIntoQ1()` 连同它的测试保留：它是一个正确的纯函数，将来如果要做
+   * 「设置里的一句话摘要」还有用；但从这一屏上撤掉了。
    */
-  const nextFlip = nextIntoQ1(
-    all,
-    (task) => deadlineOf(task),
-    now,
-  );
 
   return (
     <div className="qz-wrap">
-      {nextFlip === null ? null : (
-        <p className="qz-next" role="status">
-          {t('quadrant.nextIntoQ1', {
-            title: nextFlip.task.title,
-            when: formatDue(nextFlip.task, today),
-          })}
-        </p>
-      )}
       <div ref={gridRef} className={`qz-grid${draggingId ? ' qz-grid--dragging' : ''}`}>
       {/* Polite live region: quadrant moves are user-controlled data, and
           keyboard users get no visual drag feedback. Always rendered so a

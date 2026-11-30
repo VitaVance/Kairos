@@ -110,8 +110,14 @@ export interface TaskListScreenProps {
   onToggle: (id: TaskId, source: 'checkbox' | 'row') => void;
   onDelete: (id: TaskId) => void;
   fresh: ReadonlySet<TaskId>;
-  /** Optional: shows the QuickAdd box at the top when provided. */
-  onCreate?: (title: string) => Promise<void>;
+  /**
+   * 是否在顶部显示快速添加框。
+   *
+   * 原来这是一个回调（`onCreate`），但 `QuickAdd` 自己就写库、自己刷新，
+   * 这个回调从来没人用 —— 于是 Shell 一直没传，添加框**从来没显示过**。
+   * 一个永远不传的可选回调不是能力开关，是漏接。改成布尔量，默认开。
+   */
+  showQuickAdd?: boolean;
 }
 
 /**
@@ -130,7 +136,7 @@ export function TaskListScreen({
   onToggle,
   onDelete,
   fresh,
-  onCreate,
+  showQuickAdd = true,
 }: TaskListScreenProps) {
   const { t } = useTranslation('task');
   const { t: tLists } = useTranslation('lists');
@@ -157,12 +163,10 @@ export function TaskListScreen({
   return (
     <div className="flat-screen">
       {/*
-       * QuickAdd is self-contained: it creates through the services in context
-       * and refreshes via the shared revision, so this screen has nothing to
-       * wire for a created task. `onCreate` is the capability gate that opts
-       * this screen into capture.
-       */}
-      {onCreate ? <QuickAdd today={today} /> : null}
+        QuickAdd 是自给自足的：它通过 context 里的服务自己写库、自己刷新
+        共享 revision，这一屏不需要为「创建成功」做任何事。
+      */}
+      {showQuickAdd ? <QuickAdd today={today} /> : null}
 
       {groups.length === 0 ? (
         <div className="flat-empty">

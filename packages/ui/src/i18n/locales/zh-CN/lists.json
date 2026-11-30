@@ -66,7 +66,7 @@
     "loadFailed": "加载任务失败：{{detail}}",
     "noList": "没有可用的清单，无法创建任务",
     "addFailed": "添加任务失败，请重试",
-    "addPlaceholder": "添加任务，回车确认",
+    "addPlaceholder": "添加任务",
     "addLabel": "在「{{quadrant}}」添加任务",
     "moveFailed": "移动象限失败，请重试",
     "moved": "已移动到「{{quadrant}}」",
@@ -79,9 +79,7 @@
     "overdue": "已过期",
     "whyClock": "时间推上来的",
     "whyUser": "你标的紧急",
-    "cannotMoveOverdue": "「{{title}}」已经过期，不能移到别的象限——只能完成或改期。",
-    "urgentRemaining": "今天还有 {{count}} 件会因过期进入紧急",
-    "nextIntoQ1": "下一件进 Q1：{{title}} {{when}}"
+    "cannotMoveOverdue": "「{{title}}」已经过期，不能移到别的象限——只能完成或改期。"
   },
   "row": {
     "dragAria": "拖动「{{title}}」到其他象限",

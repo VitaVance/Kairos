@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import type { DuePeriod, LocalDate, Quadrant, Recurrence, Task, TaskList, TaskSchedule, Weekday } from '@todolist/core';
+import type { DuePeriod, Instant, LocalDate, Quadrant, Recurrence, Task, TaskList, TaskSchedule, Weekday } from '@todolist/core';
 import { duePrecisionOf, quadrantOf, todayLocal } from '@todolist/core';
 import {
   Button,
@@ -13,6 +13,7 @@ import {
 } from '@todolist/ui';
 import type { QuadrantKey } from '@todolist/ui';
 import { useTasks } from '../data/useTasks';
+import { useNowInstant } from '../shared/useNow';
 import { listLabel } from '../lists/list-label';
 import { useAppServices } from '../services';
 import { DatePicker } from '../pickers/DatePicker';
@@ -134,6 +135,8 @@ export function TaskDetailPanel({ task, lists, onClose }: TaskDetailPanelProps) 
   const { tasks: taskService } = useAppServices();
   const { mutate, toggleDone } = useTasks();
   const lng = currentLanguage();
+  /** ADR 0007：象限与板上同一把尺子，见下面 `quadrant` 的注释。 */
+  const now = useNowInstant(true) as Instant;
 
   const precisionOptions = [
     { value: 'day' as const, label: t('detail.precision.day') },
@@ -173,7 +176,14 @@ export function TaskDetailPanel({ task, lists, onClose }: TaskDetailPanelProps) 
   );
 
   const done = task.status === 'done';
-  const quadrant = quadrantOf(task) as QuadrantKey;
+  /*
+   * 带时钟读象限（ADR 0007）。不带 `now` 时 `quadrantOf` 只按用户标的
+   * 两个布尔量算，于是一件已过期但没被手动标紧急的事，在板上位于 Q1、
+   * 在面板里却显示「重要不紧急」—— 同一个东西两个答案。
+   *
+   * 面板不参与拖拽，所以这里只需要读得对，不需要那套否决逻辑。
+   */
+  const quadrant = quadrantOf(task, now) as QuadrantKey;
   const timeValue = localTimeOf(task.dueAt);
 
   /**

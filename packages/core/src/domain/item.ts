@@ -1,4 +1,5 @@
 import type { CalendarEvent, DuePeriod, Instant, LocalDate, Recurrence, Task, TaskStatus } from './types.js';
+import { localDateOf } from '../shared/date.js';
 
 /**
  * 一个概念（ADR 0008）。
@@ -128,7 +129,7 @@ export function itemFromEvent(event: CalendarEvent): Item {
     granularity: 'time',
     startAt: event.startAt,
     endAt: event.endAt,
-    dueDate: localDateOf(event.startAt),
+    dueDate: itemLocalDate(event.startAt),
     duePeriod: null,
     blocksTime: true,
     recurrence: null,
@@ -139,17 +140,15 @@ export function itemFromEvent(event: CalendarEvent): Item {
 }
 
 /**
- * 一个 instant 的**本地**日期。
+ * 一个 instant 的**本地**日期 —— 复用 `shared/date.ts` 里那份。
  *
- * 不能用 `iso.slice(0, 10)`：那是 UTC 日期。东八区晚上 8 点的事件，
- * UTC 已经是第二天了 —— 它会画到明天的格子里。
+ * 不要在这里另写一个用 `Date` getter 的版本：那个在 DST 边界上会和
+ * Temporal 版静默不一致，而「日期差一天」正是这类 bug 最难被发现的地方。
+ * 也不要 `iso.slice(0, 10)`：那是 UTC 日期，东八区晚上 8 点的事件在
+ * UTC 已经是第二天，会画到明天的格子里。
  */
-export function localDateOf(instant: Instant): LocalDate {
-  const d = new Date(instant);
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, '0');
-  const day = String(d.getDate()).padStart(2, '0');
-  return `${y}-${m}-${day}` as LocalDate;
+export function itemLocalDate(instant: Instant): LocalDate {
+  return localDateOf(instant);
 }
 
 /**

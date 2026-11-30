@@ -1,23 +1,14 @@
 /* Feature screens — layout only. All colors/sizes come from --tl-* tokens. */
 
 /* ---------------- Quadrant matrix ---------------- */
-/* 「下一件进 Q1」—— 网格上方的一行预告，不属于任何一张卡。 */
+/* `qz-wrap` 只是网格的 flex 容器。曾经在它上面挂过一条「下一件进 Q1」的
+   预告条，已删 —— 那条只是把行上已经写着的东西再说一遍。 */
 .qz-wrap {
   display: flex;
   flex-direction: column;
   gap: 8px;
   height: 100%;
   min-height: 0;
-}
-
-.qz-next {
-  flex: none;
-  margin: 0;
-  padding: 6px 10px;
-  border-radius: var(--tl-radius-md);
-  background: var(--tl-surface-subtle);
-  color: var(--tl-text-secondary);
-  font-size: var(--tl-font-size-xs);
 }
 
 .qz-grid {

@@ -52,7 +52,21 @@ const UPDATE_ENDPOINT = (() => {
 export default defineConfig({
   plugins: [react()],
   clearScreen: false,
-  server: { port: 5173, strictPort: true },
+  server: {
+    port: 5173,
+    strictPort: true,
+    fs: {
+      /*
+       * 工作区源码在仓库根之外的本包目录里，但它属于同一个 pnpm workspace。
+       * 默认的 fs 白名单只放开项目根，某些 pnpm 布局下会让 monorepo 里的
+       * 包解析到**旧的预打包副本** —— 症状是改了 `packages/core` 的源码，
+       * 浏览器里跑的还是上一次的版本，而且没有任何报错。
+       *
+       * 放开仓库根是本地开发的安全边界内改动：这些文件本来就是本机的。
+       */
+      allow: [resolve(TAURI_DIR, '..', '..', '..')],
+    },
+  },
   envPrefix: ['VITE_', 'TAURI_'],
   define: {
     'import.meta.env.VITE_APP_VERSION': JSON.stringify(APP_VERSION),

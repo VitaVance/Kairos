@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { CalendarEvent, Instant, LocalDate, Task } from '@todolist/core';
-import { itemFromEvent, itemFromTask, localDateOf, taskFromItem } from '@todolist/core';
+import { itemFromEvent, itemFromTask, itemLocalDate, taskFromItem } from '@todolist/core';
 
 /**
  * ADR 0008 的迁移规则。这些函数是 v6 迁移的**唯一**规则来源 ——
@@ -147,11 +147,11 @@ describe('localDateOf', () => {
     // 东八区 23:00 的 instant，UTC 已经是第二天。用 iso.slice(0,10)
     // 会把它画到明天的格子里。
     const late = new Date(2026, 10, 26, 23, 0).toISOString();
-    expect(localDateOf(late as Instant)).toBe('2026-11-26');
+    expect(itemLocalDate(late as Instant)).toBe('2026-11-26');
   });
 
   it('keeps a midday instant on the same day', () => {
-    expect(localDateOf(at(12) as Instant)).toBe(TODAY);
+    expect(itemLocalDate(at(12) as Instant)).toBe(TODAY);
   });
 });
 
