@@ -10,8 +10,8 @@ import {
   formatFullDate,
   formatMinutes,
   formatMinuteRange,
+  formatMinuteRangeBlock,
   daySegments,
-  formatRange,
   entryTimeLabel,
   hourLabel,
   isDragDistance,
@@ -473,7 +473,7 @@ export function DayView({
               >
                 <Chip
                   title={b.entry.title}
-                  time={formatRange(b.entry.startAt, b.entry.endAt)}
+                  time={formatMinuteRangeBlock(b.start, b.end)}
                   color={b.entry.color}
                   done={b.entry.done}
                   granularity={b.entry.granularity ?? 'time'}

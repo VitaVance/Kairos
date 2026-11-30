@@ -9,6 +9,7 @@ import {
   SNAP_MINUTES,
   formatMinutes,
   formatMinuteRange,
+  formatMinuteRangeBlock,
   formatMonthDay,
   daySegments,
   eachOccupiedDay,
@@ -316,7 +317,7 @@ export function MultiDayView({
                       >
                         <Chip
                           title={b.entry.title}
-                          time={entryTimeLabel(b.entry)}
+                          time={formatMinuteRangeBlock(b.start, b.end)}
                           color={b.entry.color}
                           done={b.entry.done}
                           allDay={b.entry.allDay}

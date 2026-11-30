@@ -9,8 +9,8 @@ import {
   SNAP_MINUTES,
   formatMinutes,
   formatMinuteRange,
+  formatMinuteRangeBlock,
   formatMonthDay,
-  formatRange,
   daySegments,
   eachOccupiedDay,
   entryDaySpan,
@@ -391,7 +391,13 @@ export function WeekView({
                   >
                     <Chip
                       title={b.entry.title}
-                      time={formatRange(b.entry.startAt, b.entry.endAt)}
+                      /*
+                        显示**本列这一段**的时间，不是条目跨天的总起止。
+                        一条 12-03 22:00 → 12-04 10:00 的日程，在 12-04 那一列
+                        里占的是 00:00–10:00；照搬总起止会在两列都写
+                        「22:00 - 10:00」，两个都不对。
+                      */
+                      time={formatMinuteRangeBlock(b.start, b.end)}
                       color={b.entry.color}
                       done={b.entry.done}
                       granularity={b.entry.granularity ?? 'time'}

@@ -10,6 +10,7 @@ import {
   entryTimeLabel,
   formatFullDate,
   formatMinuteRange,
+  formatMinuteRangeBlock,
   formatMonthDay,
   formatMonthName,
   formatMonthYear,
@@ -466,5 +467,25 @@ describe('daySegments — 跨天条目按列切段', () => {
       endAt: '2026-11-26T06:01:00.000Z' as Instant,
     });
     expect(segs[0]!.end - segs[0]!.start).toBeGreaterThanOrEqual(15);
+  });
+});
+
+/*
+ * 块里的时间标签用连字符，拖选预览用 en dash。
+ * 跨天切段后块标签改走 minute 版本，两个入口必须各自稳定，
+ * 否则同一个位置会冒出两种破折号。
+ */
+describe('formatMinuteRangeBlock — 块内标签的破折号', () => {
+  it('uses a hyphen, matching the labels the blocks have always shown', () => {
+    expect(formatMinuteRangeBlock(14 * 60, 15 * 60)).toBe('14:00 - 15:00');
+  });
+
+  it('the drag-preview variant keeps the en dash', () => {
+    expect(formatMinuteRange(14 * 60, 15 * 60)).toContain('–');
+  });
+
+  it('formats a clipped tail segment as 00:00 to its end', () => {
+    // 12-04 那一段：从零点到 10:00
+    expect(formatMinuteRangeBlock(0, 10 * 60)).toBe('00:00 - 10:00');
   });
 });

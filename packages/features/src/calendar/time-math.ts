@@ -243,6 +243,17 @@ export function formatMinuteRange(startMin: number, endMin: number): string {
   return `${formatMinutes(startMin)} – ${formatMinutes(endMin)}`;
 }
 
+/**
+ * 同一个格式化，但用连字符。
+ *
+ * 日历块里的时间标签一直用连字符（'14:00 - 15:00'），而拖选预览用 en dash。
+ * 跨天条目切段之后，块里的标签改走 minute 版本，两种破折号就会出现在同一个
+ * 位置上 —— 所以这里给块用一条与之对齐的入口，而不是让调用点各自 replace。
+ */
+export function formatMinuteRangeBlock(startMin: number, endMin: number): string {
+  return `${formatMinutes(startMin)} - ${formatMinutes(endMin)}`;
+}
+
 /** Short time range, e.g. "8:00 - 9:00". */
 export function formatRange(startIso: string, endIso: string): string {
   const fmt = (iso: string) => {
