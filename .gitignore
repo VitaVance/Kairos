@@ -39,3 +39,4 @@ Thumbs.db
 
 # per-agent handoff notes (working docs, not shipped)
 .handoff/
+.claude/worktrees/
