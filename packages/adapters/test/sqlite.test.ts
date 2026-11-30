@@ -105,7 +105,13 @@ describe('migrate', () => {
     expect(alters[1]).not.toMatch(/DEFAULT/i);
 
     const inserts = driver.find('INSERT INTO schema_version');
-    expect(inserts.map((s) => s.params)).toEqual([[2], [3], [4], [5]]);
+    // v6 起用「预期版本号」而不是写死数组：加一版迁移不该让这条断言失败，
+    // 它守的是「从 1 之后每一版都跑了、且按版本顺序」这件事。
+    const expected = migrations
+      .map((m) => m.version)
+      .filter((v) => v > 1)
+      .map((v) => [v]);
+    expect(inserts.map((s) => s.params)).toEqual(expected);
   });
 
   it('adds the lists.system_key column in v5 without backfilling', async () => {

@@ -1,7 +1,7 @@
 import { DatabaseSync } from 'node:sqlite';
 import { describe, expect, it } from 'vitest';
 import { CryptoIdGenerator } from '../src/system/CryptoIdGenerator.js';
-import { migrate } from '../src/sqlite/schema.js';
+import { migrate, migrations } from '../src/sqlite/schema.js';
 import { SqliteUnitOfWork } from '../src/sqlite/SqliteUnitOfWork.js';
 import { MemoryUnitOfWork } from '../src/memory/MemoryUnitOfWork.js';
 import { TASK_FIELD_COLUMNS, TASK_PATCH_FIELDS } from '../src/fields.js';
@@ -152,7 +152,9 @@ describe('migration v2 → v3', () => {
     const versions = await driver.query<{ version: number }>(
       'SELECT version FROM schema_version ORDER BY version',
     );
-    expect(versions.map((r) => r.version)).toEqual([1, 2, 3, 4, 5]);
+    // 守的是「每一版都恰好记了一次、且按顺序」，不是「一共五版」——
+    // 后者每加一版迁移就要改一次，改到后来没人再看它。
+    expect(versions.map((r) => r.version)).toEqual(migrations.map((m) => m.version));
 
     const columns = await driver.query<{ name: string }>('PRAGMA table_info(tasks)');
     expect(columns.filter((c) => c.name === 'due_period')).toHaveLength(1);
