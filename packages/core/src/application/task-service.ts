@@ -6,13 +6,13 @@ import type {
   Instant,
   ListId,
   LocalDate,
-  NewTask,
   Quadrant,
   Task,
   TaskId,
-  TaskPatch,
 } from '../domain/types.js';
-import type { Clock, IdGenerator, UnitOfWork } from '../ports/repository.js';
+import type { ItemPatch, NewItem } from '../domain/item.js';
+import { taskFromItem } from '../domain/item.js';
+import type { Clock, IdGenerator, ItemRepository, UnitOfWork } from '../ports/repository.js';
 import { endOfDay, instantAtLocal, localDateOf, startOfDay } from '../shared/date.js';
 
 /**
@@ -59,12 +59,26 @@ export interface TaskServiceDeps {
 /**
  * Use cases for tasks. One reason to change: task-related business rules.
  * Storage lives behind `uow`; time behind `clock`; identity behind `ids`.
+ *
+ * 存储层已经是「一个概念」（ADR 0008）：读写 `uow.items`，对外仍是 `Task`。
+ * `taskFromItem` 是那条兼容缝 —— 它把 `Item` 摊平回调用点认得的形状，所以
+ * 这一层以上零改动。`day` / `period` 档读回时会补一个本地午夜给 `dueAt`，
+ * 但**写**的时候绝不存伪造的午夜：粗档的 `startAt` 一律写 null。
  */
 export class TaskService {
   constructor(private readonly deps: TaskServiceDeps) {}
 
+  /** v6 起 `items` 是必需的存储；旧假仓库可以没有，所以这里显式收窄。 */
+  private items(): ItemRepository {
+    const repo = this.deps.uow.items;
+    if (!repo) throw new Error('这个 UnitOfWork 不提供 items（schema v6 起必需）');
+    return repo;
+  }
+
   async listAll(): Promise<readonly Task[]> {
-    return [...(await this.deps.uow.tasks.list())].sort(compareTasks);
+    // 看板与清单只读「意图」：占用（日程）属于日历，不属于看板（ADR 0006 §2.3）。
+    const items = await this.items().list({ blocksTime: false });
+    return items.map(taskFromItem).sort(compareTasks);
   }
 
   async listByQuadrant(quadrant: Quadrant): Promise<readonly Task[]> {
@@ -74,21 +88,19 @@ export class TaskService {
   async createInbox(title: string, listId: ListId): Promise<Task> {
     const trimmed = title.trim();
     if (trimmed.length === 0) throw new TaskValidationError('任务标题不能为空');
-    const input: NewTask = {
+    const input: NewItem = {
       title: trimmed,
       listId,
       notes: '',
       important: false,
       urgent: false,
-      dueAt: null,
-      dueDate: null,
-      allDay: false,
-      duePeriod: null,
+      granularity: 'none',
+      blocksTime: false,
       recurrence: null,
     };
-    const task = await this.deps.uow.tasks.create(input, this.deps.clock.now());
+    const item = await this.items().create(input, this.deps.clock.now());
     await this.ensureListExists(listId);
-    return task;
+    return taskFromItem(item);
   }
 
   /**
@@ -129,31 +141,31 @@ export class TaskService {
           // make. Checked before the status write so a no-op completion costs one
           // read instead of a needless update.
           if (await this.hasOpenOccurrence(task, nextDate)) {
-            const done = await this.deps.uow.tasks.update(
+            const done = await this.items().update(
               id,
               { status: 'done', completedAt: now },
               now,
             );
-            return { task: done, next: null };
+            return { task: taskFromItem(done), next: null };
           }
-          const done = await this.deps.uow.tasks.update(
+          const done = await this.items().update(
             id,
             { status: 'done', completedAt: now },
             now,
           );
-          const next = await this.deps.uow.tasks.create(seedNextOccurrence(task, nextDate), now);
-          return { task: done, next };
+          const next = await this.items().create(seedNextOccurrence(task, nextDate), now);
+          return { task: taskFromItem(done), next: taskFromItem(next) };
         }
       }
-      const done = await this.deps.uow.tasks.update(id, { status: 'done', completedAt: now }, now);
-      return { task: done, next: null };
+      const done = await this.items().update(id, { status: 'done', completedAt: now }, now);
+      return { task: taskFromItem(done), next: null };
     }
-    const reopened = await this.deps.uow.tasks.update(
+    const reopened = await this.items().update(
       id,
       { status: 'open', completedAt: null },
       now,
     );
-    return { task: reopened, next: null };
+    return { task: taskFromItem(reopened), next: null };
   }
 
   /**
@@ -177,7 +189,8 @@ export class TaskService {
     const floor = today ?? localDateOf(now);
     const repaired: Task[] = [];
 
-    for (const task of await this.deps.uow.tasks.list()) {
+    for (const item of await this.items().list({ blocksTime: false })) {
+      const task = taskFromItem(item);
       if (task.status !== 'open') continue;
       const rule = task.recurrence;
       if (rule === null || !isValidRecurrence(rule)) continue;
@@ -195,8 +208,8 @@ export class TaskService {
       if (rule.until != null && expected > rule.until) continue;
       if (daysBetween(expected, task.dueDate) < REPAIR_MIN_DRIFT_DAYS) continue;
 
-      const shifted = shiftToDate(task, task.dueDate, expected);
-      repaired.push(await this.deps.uow.tasks.update(task.id, shifted, now));
+      const updated = await this.items().update(item.id, schedulingFieldsFor(task, expected), now);
+      repaired.push(taskFromItem(updated));
     }
 
     return repaired;
@@ -205,56 +218,62 @@ export class TaskService {
   async moveToQuadrant(id: TaskId, quadrant: Quadrant): Promise<Task> {
     await this.require(id);
     const now = this.deps.clock.now();
-    const patch: TaskPatch = {
+    const patch: ItemPatch = {
       important: quadrant === 'urgent-important' || quadrant === 'not-urgent-important',
       urgent: quadrant === 'urgent-important' || quadrant === 'urgent-not-important',
     };
-    return this.deps.uow.tasks.update(id, patch, now);
+    return taskFromItem(await this.items().update(id, patch, now));
   }
 
   /**
    * Set a task's scheduling to one of the four precisions.
    *
-   * The patch shape encodes the cross-column invariants that SQLite's
-   * `ADD COLUMN` could not enforce against existing rows (design doc §3.1):
-   *   - `period` ⇒ `allDay: true` and a non-null `dueDate`
-   *   - `day`    ⇒ `allDay: true`, `dueAt = startOfDay(date)`, no period
-   *   - `time`   ⇒ `allDay: false`, no period
-   * Every branch below is constructed as a whole, so a patch can never carry
-   * half of one precision and half of another.
+   * 写入的是 `Item` 的精度模型（ADR 0008 §2.2），而不是旧的三个时间字段：
+   *   - `none`   ⇒ `granularity: 'none'`，时间字段全 null
+   *   - `day`    ⇒ `granularity: 'day'`，只写 `dueDate`，`startAt` **null**
+   *   - `period` ⇒ `granularity: 'period'`，写 `dueDate` + `duePeriod`，`startAt` **null**
+   *   - `time`   ⇒ `granularity: 'time'`，写 `startAt` + `dueDate`
+   * `day` / `period` 档把 `startAt` 设为 null 正是这次迁移要消灭的东西：
+   * 粗档没有「时刻」，存一个伪造的本地午夜会让「某天」和「某天 00:00」
+   * 在数据上再也分不开。
+   *
+   * Every branch is built as a whole, so a patch can never carry half of one
+   * precision and half of another.
    */
   async schedule(id: TaskId, schedule: TaskSchedule): Promise<Task> {
     await this.require(id);
-    return this.deps.uow.tasks.update(id, patchForSchedule(schedule), this.deps.clock.now());
+    return taskFromItem(
+      await this.items().update(id, patchForSchedule(schedule), this.deps.clock.now()),
+    );
   }
 
   async rename(id: TaskId, title: string): Promise<Task> {
     const trimmed = title.trim();
     if (trimmed.length === 0) throw new TaskValidationError('任务标题不能为空');
     await this.require(id);
-    return this.deps.uow.tasks.update(id, { title: trimmed }, this.deps.clock.now());
+    return taskFromItem(
+      await this.items().update(id, { title: trimmed }, this.deps.clock.now()),
+    );
   }
 
   /** Free-form notes shown in the task detail panel. */
   async updateNotes(id: TaskId, notes: string): Promise<Task> {
     await this.require(id);
-    return this.deps.uow.tasks.update(id, { notes }, this.deps.clock.now());
+    return taskFromItem(await this.items().update(id, { notes }, this.deps.clock.now()));
   }
 
   /** Move a task to a different list, keeping its other fields. */
   async moveToList(id: TaskId, listId: ListId): Promise<Task> {
     await this.require(id);
     await this.ensureListExists(listId);
-    return this.deps.uow.tasks.update(id, { listId }, this.deps.clock.now());
+    return taskFromItem(await this.items().update(id, { listId }, this.deps.clock.now()));
   }
 
   /** Clear a task's scheduling, returning it to the inbox. */
   async unschedule(id: TaskId): Promise<Task> {
     await this.require(id);
-    return this.deps.uow.tasks.update(
-      id,
-      { dueAt: null, dueDate: null, allDay: false, duePeriod: null },
-      this.deps.clock.now(),
+    return taskFromItem(
+      await this.items().update(id, patchForSchedule({ kind: 'none' }), this.deps.clock.now()),
     );
   }
 
@@ -267,18 +286,20 @@ export class TaskService {
       throw new TaskValidationError('重复规则无效');
     }
     await this.require(id);
-    return this.deps.uow.tasks.update(id, { recurrence }, this.deps.clock.now());
+    return taskFromItem(
+      await this.items().update(id, { recurrence }, this.deps.clock.now()),
+    );
   }
 
   async remove(id: TaskId): Promise<void> {
     await this.require(id);
-    await this.deps.uow.tasks.remove(id);
+    await this.items().remove(id);
   }
 
   private async require(id: TaskId): Promise<Task> {
-    const task = await this.deps.uow.tasks.get(id);
-    if (!task) throw new TaskNotFoundError(id);
-    return task;
+    const item = await this.items().get(id);
+    if (!item) throw new TaskNotFoundError(id);
+    return taskFromItem(item);
   }
 
   /**
@@ -291,7 +312,8 @@ export class TaskService {
    * change.
    */
   private async hasOpenOccurrence(task: Task, date: LocalDate): Promise<boolean> {
-    return (await this.deps.uow.tasks.list()).some(
+    const others = (await this.items().list({ blocksTime: false })).map(taskFromItem);
+    return others.some(
       (other) =>
         other.id !== task.id &&
         other.status === 'open' &&
@@ -319,35 +341,44 @@ export class TaskValidationError extends Error {
  * Translate the union into a storage patch. Kept out of the class so the
  * mapping is testable as a pure function and has exactly one definition.
  *
- * `instantAtLocal` throws on a malformed "HH:MM"; that surfaces as a rejected
- * promise from `schedule()`, which is the behaviour a bad UI value should get.
+ * `day` / `period` write `startAt: null` on purpose (see `schedule`): the fake
+ * local midnight the old model stored at `dueAt` must not be reborn in
+ * `items.start_at`. Only the `time` branch resolves an instant, and
+ * `instantAtLocal` throws on a malformed "HH:MM" — which surfaces as a
+ * rejected promise from `schedule()`, the behaviour a bad UI value should get.
  */
-function patchForSchedule(schedule: TaskSchedule): TaskPatch {
+function patchForSchedule(schedule: TaskSchedule): ItemPatch {
   switch (schedule.kind) {
     case 'none':
-      return { dueAt: null, dueDate: null, allDay: false, duePeriod: null };
+      return {
+        granularity: 'none',
+        startAt: null,
+        endAt: null,
+        dueDate: null,
+        duePeriod: null,
+      };
     case 'day':
       return {
-        dueAt: startOfDay(schedule.date),
+        granularity: 'day',
+        startAt: null,
+        endAt: null,
         dueDate: schedule.date,
-        allDay: true,
         duePeriod: null,
       };
     case 'period':
-      // A half-day is not an instant: `dueAt` is still local midnight, the
-      // same value a day task stores. Nothing reads it as the deadline —
-      // `isOverdue`/the calendar use `duePeriod` and the day boundary.
       return {
-        dueAt: startOfDay(schedule.date),
+        granularity: 'period',
+        startAt: null,
+        endAt: null,
         dueDate: schedule.date,
-        allDay: true,
         duePeriod: schedule.period,
       };
     case 'time':
       return {
-        dueAt: instantAtLocal(schedule.date, schedule.time),
+        granularity: 'time',
+        startAt: instantAtLocal(schedule.date, schedule.time),
+        endAt: null,
         dueDate: schedule.date,
-        allDay: false,
         duePeriod: null,
       };
   }
@@ -381,50 +412,65 @@ function nextOccurrenceDate(task: Task, now: Instant): LocalDate | null {
 /**
  * The new-row input for the occurrence after `task`. Everything the user said
  * about the task (list, notes, quadrant, precision, the rule itself) carries
- * over; only the date moves. `undefined` is not used here: the input is built
- * as a whole so a field can never be silently dropped.
+ * over; only the date moves. Built as a whole so a field can never be silently
+ * dropped.
+ *
+ * `schedulingFieldsFor` derives `granularity` / `startAt` / `dueDate` /
+ * `duePeriod` from the task's own precision, so the spawned row is the same
+ * rung of the ladder one step along — and a day/period occurrence never grows
+ * a fabricated midnight on the way.
  */
-function seedNextOccurrence(task: Task, date: LocalDate): NewTask {
-  const shifted = shiftToDate(task, task.dueDate ?? date, date);
+function seedNextOccurrence(task: Task, date: LocalDate): NewItem {
   return {
     title: task.title,
     listId: task.listId,
     notes: task.notes,
     important: task.important,
     urgent: task.urgent,
-    allDay: task.allDay,
-    duePeriod: task.duePeriod,
     recurrence: task.recurrence,
-    dueDate: shifted.dueDate ?? null,
-    dueAt: shifted.dueAt ?? null,
+    ...schedulingFieldsFor(task, date),
   };
 }
 
 /**
- * Move a task's scheduling to `to`, preserving its precision.
+ * The scheduling columns for moving `task` to local date `to`, preserving its
+ * precision. Serves both the spawned occurrence and the repair pass.
  *
- * Returns only the scheduling keys, so it serves both the spawned row and the
- * repair pass. All-day tasks are pinned to local midnight; a timed task keeps
- * its wall-clock offset from local midnight (computed with `startOfDay` on both
- * sides, so a DST transition between the two days does not shift the time).
+ * - none: no time fields at all.
+ * - day / period: `startAt` stays **null**; only `dueDate` (and the bucket)
+ *   moves. This is the same rule `schedule()` writes — a coarse rung has no
+ *   instant.
+ * - time: the wall-clock offset from local midnight is preserved (computed
+ *   with `startOfDay` on both sides, so a DST transition between the two days
+ *   does not shift the time), and clamped into the target day.
  */
-function shiftToDate(
-  task: Task,
-  from: LocalDate,
-  to: LocalDate,
-): Pick<TaskPatch, 'dueDate' | 'dueAt'> {
-  if (task.dueAt === null) return { dueDate: to, dueAt: null };
-  if (task.allDay) return { dueDate: to, dueAt: startOfDay(to) };
-  const offsetMs = Date.parse(task.dueAt) - Date.parse(startOfDay(from));
+function schedulingFieldsFor(task: Task, to: LocalDate): ItemPatch {
+  if (task.dueDate === null) {
+    // Unscheduled: only a recurrence that is due gets here, and it has no
+    // precision to preserve. Resolve it as a plain day on the target date.
+    return { granularity: 'none', startAt: null, endAt: null, dueDate: null, duePeriod: null };
+  }
+  if (task.allDay) {
+    const period = task.duePeriod;
+    return {
+      granularity: period === null ? 'day' : 'period',
+      startAt: null,
+      endAt: null,
+      dueDate: to,
+      duePeriod: period,
+    };
+  }
+  if (task.dueAt === null) {
+    return { granularity: 'day', startAt: null, endAt: null, dueDate: to, duePeriod: null };
+  }
+  const offsetMs = Date.parse(task.dueAt) - Date.parse(startOfDay(task.dueDate));
   const dayEnd = endOfDay(to);
   const shifted = Date.parse(startOfDay(to)) + offsetMs;
   // Clamp into the target day (e.g. 09:00 stays 09:00; an impossible offset
   // such as one born from a DST gap cannot land on the following day).
   const end = Date.parse(dayEnd);
-  return {
-    dueDate: to,
-    dueAt: new Date(shifted >= end ? end - 1 : shifted).toISOString() as Instant,
-  };
+  const startAt = new Date(shifted >= end ? end - 1 : shifted).toISOString() as Instant;
+  return { granularity: 'time', startAt, endAt: null, dueDate: to, duePeriod: null };
 }
 
 /** Structural equality for two rules, tolerant of key order and optional fields. */

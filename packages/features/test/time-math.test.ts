@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import type { Instant } from '@todolist/core';
+import type { Instant, LocalDate } from '@todolist/core';
 import { initI18n } from '@todolist/ui';
 import {
   MINUTES_PER_DAY,
   SNAP_MINUTES,
+  eachOccupiedDay,
+  entryDaySpan,
   entryTimeLabel,
   formatFullDate,
   formatMinuteRange,
@@ -317,5 +319,75 @@ describe('entryTimeLabel', () => {
         endAt: new Date(2026, 11, 1, 9, 0).toISOString() as Instant,
       }),
     ).toBe('8:00 - 9:00');
+  });
+});
+
+/*
+ * 跨天条目占住哪几天。
+ *
+ * 这条规则被月视图的 bug 逼出来：渲染层原来只按 `startAt` 分桶，于是
+ * 22:00→次日 10:00 的日程在第二格（它真正占着上午的那格）里不存在，
+ * 而查询层早就按重叠语义把它返回了两次。下面每个用例都对着一个具体
+ * 的「第二格应该是它」的断言，而不是只测区间端点。
+ */
+describe('entryDaySpan / eachOccupiedDay', () => {
+  // 时区固定成 +08:00 来断言，这样 UTC 时刻和本地日期差 8 小时这件事
+  // 不会被机器时区掩盖（和上面 localDateKey 的用例同一个口径）。
+  const wrap = (iso: string) => localDateKey(iso, 'Asia/Shanghai');
+
+  it('spans both days for an evening→morning event', () => {
+    // 2026-11-26 22:00 → 11-27 10:00（+08:00）
+    const span = entryDaySpan({
+      startAt: '2026-11-26T14:00:00.000Z' as Instant,
+      endAt: '2026-11-27T02:00:00.000Z' as Instant,
+    });
+    expect(wrap('2026-11-26T14:00:00.000Z')).toBe('2026-11-26');
+    expect(span.first).toBe('2026-11-26');
+    expect(span.last).toBe('2026-11-27');
+    expect(eachOccupiedDay(span)).toEqual(['2026-11-26', '2026-11-27']);
+  });
+
+  it('does not leak a midnight-ending entry into the next day', () => {
+    // `endAt` 是排他边界：10:00→次日 00:00 的条目只占一天。
+    const span = entryDaySpan({
+      startAt: '2026-11-26T02:00:00.000Z' as Instant, // 11-26 10:00 +08
+      endAt: '2026-11-26T16:00:00.000Z' as Instant, // 11-27 00:00 +08
+    });
+    expect(span.first).toBe('2026-11-26');
+    expect(span.last).toBe('2026-11-26');
+    expect(eachOccupiedDay(span)).toEqual(['2026-11-26']);
+  });
+
+  it('includes the day an entry ends a second before midnight', () => {
+    // 反证：如果 endAt 不是排他边界（或者忘了减 1ms），这条会漏掉第二天。
+    const span = entryDaySpan({
+      startAt: '2026-11-26T02:00:00.000Z' as Instant,
+      endAt: '2026-11-26T15:59:59.000Z' as Instant, // 11-26 23:59:59 +08
+    });
+    expect(eachOccupiedDay(span)).toEqual(['2026-11-26']);
+  });
+
+  it('collapses inverted data to a single day instead of dropping it', () => {
+    const span = entryDaySpan({
+      startAt: '2026-11-27T02:00:00.000Z' as Instant, // 11-27 10:00 +08
+      endAt: '2026-11-26T14:00:00.000Z' as Instant, // 11-26 22:00 +08
+    });
+    // 起止倒挂时以**开始日**为准，条目仍然看得见（否则它从日历上消失，
+    // 用户永远发现不了这条坏数据）。
+    expect(span.last).toBe(span.first);
+    expect(eachOccupiedDay(span)).toEqual(['2026-11-27']);
+  });
+
+  it('covers a multi-day all-day item on every day it spans', () => {
+    const span = entryDaySpan({
+      startAt: '2026-11-26T16:00:00.000Z' as Instant, // 11-27 00:00 +08
+      endAt: '2026-11-29T16:00:00.000Z' as Instant, // 11-30 00:00 +08
+    });
+    expect(eachOccupiedDay(span)).toEqual(['2026-11-27', '2026-11-28', '2026-11-29']);
+  });
+
+  it('is bounded so a corrupt span cannot spin', () => {
+    const span = { first: '2026-11-27' as LocalDate, last: '2126-11-27' as LocalDate };
+    expect(eachOccupiedDay(span, 5)).toHaveLength(5);
   });
 });

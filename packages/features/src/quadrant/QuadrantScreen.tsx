@@ -356,25 +356,38 @@ export function QuadrantScreen({ lists, today, onOpenTask, listId = null }: Quad
               onSubmit={() => void addTask(q)}
               placeholder={t('quadrant.addPlaceholder')}
               label={t('quadrant.addLabel', { quadrant: quadrantName(q) })}
-              leadingIcon={<PlusIcon size={14} />}
               className="qz-card__add"
               /*
-                Pointer/touch users had no way to submit: the only submit path
-                was Enter, and `leadingIcon` is a decorative span. A real submit
-                button trailing the input gives them one. It lives inside the
-                field's existing flex row (`.tl-field` is `display: flex`), so
-                `.qz-card__add` (flex: none + margin) needs no change.
+                只有一个加号，且在右侧。
 
-                The label reuses the field's accessible name ("Add a task to
-                …") — the locale catalog has no shorter "Add" verb, and the
-                input right next to it already carries the quadrant context.
+                原来左边还有一个 `leadingIcon` 的装饰加号：它是 `<span>`，
+                `tabIndex=-1`，永远点不出反应；右边那个真按钮又在空输入时
+                `disabled`，于是用户看到两个长得一样的加号、点哪个都没动静
+                —— 这正是「点击左右加号没反应」那次报告的来源。
+
+                现在删掉左边那个（它不承担任何功能，只是重复了右侧的图形），
+                右侧按钮**永不 disabled**：空输入点它只是没有可添加的东西，
+                这不该表现成「按钮坏了」。规则在规范里写得很直白 —— 禁用提交
+                按钮来挡校验，比让用户点一下什么都不发生更难理解。
               */
               trailing={
                 <IconButton
                   variant="quiet"
+                  className="qz-card__add-btn"
                   label={t('quadrant.addLabel', { quadrant: quadrantName(q) })}
-                  disabled={(drafts[q] ?? '').trim().length === 0}
-                  onClick={() => void addTask(q)}
+                  onClick={(e) => {
+                    /*
+                      空输入时把焦点送回输入框，而不是什么都不发生。
+                      按钮不 disabled 是为了让它看起来永远是活的；但一次
+                      完全无声的点击和「坏掉的按钮」在用户眼里没有区别，
+                      所以至少要有一个可见的响应 —— 光标回到输入框里。
+                    */
+                    if ((drafts[q] ?? '').trim().length === 0) {
+                      e.currentTarget.closest('.tl-field')?.querySelector('input')?.focus();
+                      return;
+                    }
+                    void addTask(q);
+                  }}
                 >
                   <PlusIcon size={16} />
                 </IconButton>

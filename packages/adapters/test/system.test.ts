@@ -63,8 +63,8 @@ describe('seedDemoData', () => {
       return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
     };
     const today = localDate(new Date().toISOString());
-    const events = await uow.events.list();
-    expect(events.some((e) => localDate(e.startAt) === today)).toBe(true);
+    const items = await uow.items!.list();
+    expect(items.some((i) => i.startAt !== null && localDate(i.startAt) === today)).toBe(true);
   });
 
   it('is idempotent (StrictMode double-invoke does not duplicate)', async () => {
@@ -73,12 +73,10 @@ describe('seedDemoData', () => {
 
     await seedDemoData(deps);
     const listCount = (await uow.lists.list()).length;
-    const taskCount = (await uow.tasks.list()).length;
-    const eventCount = (await uow.events.list()).length;
+    const itemCount = (await uow.items!.list()).length;
 
     await seedDemoData(deps);
     expect((await uow.lists.list()).length).toBe(listCount);
-    expect((await uow.tasks.list()).length).toBe(taskCount);
-    expect((await uow.events.list()).length).toBe(eventCount);
+    expect((await uow.items!.list()).length).toBe(itemCount);
   });
 });

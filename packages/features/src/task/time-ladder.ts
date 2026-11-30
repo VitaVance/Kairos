@@ -93,28 +93,6 @@ export function clockOf(instant: string | null): string {
 }
 
 /**
- * 一档的「粗细」排序：粗窗口在前（ADR 0004 §2 的排序规则）。
- *
- * 现在只有四档，区间（week/month/range）还没进模型；等 B 阶段加上，
- * 它们排在 `day` 之前 —— 这里留了位置，但**不预先编号**，
- * 因为编号一旦写死，加档时就没人会想起来改它。
- */
-const RUNG_RANK: Record<LadderRung, number> = {
-  none: 4,
-  time: 3,
-  period: 2,
-  day: 1,
-};
-
-/** 同一屏内按时间阶梯排序用。未排期永远在最后。 */
-export function compareRung(
-  a: Pick<Task, 'dueDate' | 'dueAt' | 'allDay' | 'duePeriod'>,
-  b: Pick<Task, 'dueDate' | 'dueAt' | 'allDay' | 'duePeriod'>,
-): number {
-  return RUNG_RANK[rungOf(a)] - RUNG_RANK[rungOf(b)];
-}
-
-/**
  * 今天到期吗？——形状不变，但行上要有一枚「今天」的强调。
  *
  * 和 `daysFromToday` 走同一条路，不自己比字符串：`LocalDate` 是 `YYYY-MM-DD`，

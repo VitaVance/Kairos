@@ -365,6 +365,17 @@
     /* 更细的色条：一个时刻占的地方比一整天小，条也该细。 */
     border-inline-start-width: calc(var(--tl-block-bar) - 1px);
   }
+  /*
+    跨天条目的续段（不是它的起始日）。去掉左侧色条、端点全部收成方角 ——
+    续段不是一个新条目，只是同一个条目还没结束。放在这里而不是各视图里，
+    是因为月视图和周视图都会用到，两份实现迟早会漂移。
+  */
+  .tl-chip--cont {
+    border-inline-start-width: 0;
+    padding-inline-start: calc(6px + var(--tl-block-bar));
+    border-start-start-radius: 0;
+    border-end-start-radius: 0;
+  }
   .tl-chip__time {
     margin-inline-start: auto;
     /* Not shrinkable. At 12px the time is ~68px wide ("14:00 - 15:00"); with

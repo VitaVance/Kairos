@@ -1,14 +1,19 @@
 import { describe, expect, it } from 'vitest';
 import { CalendarService } from '../src/application/calendar-service.js';
+import { EventService } from '../src/application/list-service.js';
 import { TaskService } from '../src/application/task-service.js';
 import { quadrantOf } from '../src/domain/task.js';
+import { endOfDay, startOfDay } from '../src/shared/date.js';
 import type {
   CalendarEvent,
   EventId,
   Instant,
+  Item,
+  ItemPatch,
   ListId,
   LocalDate,
   NewEvent,
+  NewItem,
   NewList,
   NewTask,
   Task,
@@ -23,6 +28,8 @@ function makeHarness() {
   const lists: TaskList[] = [];
   const tasks: Task[] = [];
   const events: CalendarEvent[] = [];
+  /** Storage the services actually read/write (schema v6). */
+  const items: Item[] = [];
   let seq = 0;
   const now = '2026-09-06T02:00:00.000Z' as Instant;
 
@@ -134,6 +141,60 @@ function makeHarness() {
         if (i >= 0) events.splice(i, 1);
       },
     },
+    items: {
+      async list(filter) {
+        return items.filter(
+          (item) =>
+            (filter?.listId === undefined || item.listId === filter.listId) &&
+            (filter?.status === undefined || item.status === filter.status) &&
+            (filter?.blocksTime === undefined || item.blocksTime === filter.blocksTime) &&
+            (filter?.from === undefined ||
+              Date.parse(item.endAt ?? item.startAt ?? '1970-01-01T00:00:00.000Z') >
+                Date.parse(filter.from)) &&
+            (filter?.to === undefined ||
+              (item.startAt !== null && Date.parse(item.startAt) < Date.parse(filter.to))),
+        );
+      },
+      async get(id: string) {
+        return items.find((item) => item.id === id) ?? null;
+      },
+      async create(input: NewItem, at: Instant) {
+        const item: Item = {
+          id: `t${++seq}` as TaskId,
+          listId: input.listId ?? ('l1' as ListId),
+          title: input.title,
+          notes: input.notes ?? '',
+          status: 'open',
+          important: input.important ?? false,
+          urgent: input.urgent ?? false,
+          granularity: input.granularity ?? 'none',
+          startAt: input.startAt ?? null,
+          endAt: input.endAt ?? null,
+          dueDate: input.dueDate ?? null,
+          duePeriod: input.duePeriod ?? null,
+          blocksTime: input.blocksTime ?? false,
+          recurrence: input.recurrence ?? null,
+          completedAt: null,
+          createdAt: at,
+          updatedAt: at,
+        };
+        items.push(item);
+        return item;
+      },
+      async restore(item: Item) {
+        items.push(item);
+        return item;
+      },
+      async update(id: string, patch: ItemPatch, at: Instant) {
+        const i = items.findIndex((item) => item.id === id);
+        items[i] = { ...items[i]!, ...patch, updatedAt: at };
+        return items[i]!;
+      },
+      async remove(id: string) {
+        const i = items.findIndex((item) => item.id === id);
+        if (i >= 0) items.splice(i, 1);
+      },
+    },
   };
 
   const taskService = new TaskService({
@@ -146,8 +207,17 @@ function makeHarness() {
     },
   });
   const calendarService = new CalendarService({ uow });
+  const eventsService = new EventService({
+    uow,
+    clock: { now: () => now },
+    ids: {
+      task: () => `t${++seq}` as TaskId,
+      list: () => `l${++seq}` as ListId,
+      event: () => `e${++seq}` as EventId,
+    },
+  });
 
-  return { uow, taskService, calendarService, lists, tasks, events, now };
+  return { uow, taskService, calendarService, eventsService, lists, tasks, events, items, now };
 }
 
 describe('TaskService', () => {
@@ -203,12 +273,19 @@ describe('CalendarService', () => {
       date: '2026-09-06' as LocalDate,
       time: '13:00',
     });
-    await h.uow.events.create(
-      { title: '线上会议', startAt: '2026-09-06T08:00:00.000Z' as Instant, endAt: '2026-09-06T10:00:00.000Z' as Instant },
-      h.now,
-    );
+    // Seed the event through the real write path (EventService), so the item is
+    // a `blocksTime` time-rung row the calendar will actually read.
+    await h.eventsService.create({
+      title: '线上会议',
+      startAt: '2026-09-06T08:00:00.000Z' as Instant,
+      endAt: '2026-09-06T10:00:00.000Z' as Instant,
+    });
 
-    const day = await h.calendarService.entriesForDay('2026-09-06' as LocalDate);
+    // One day's window, the same span `entriesForDay` used to pass through.
+    const day = await h.calendarService.entriesBetween(
+      startOfDay('2026-09-06' as LocalDate),
+      endOfDay('2026-09-06' as LocalDate),
+    );
     expect(day).toHaveLength(2);
     // Ordering is by start instant, so pick out the sources rather than
     // assuming the task's local wall clock lands before the UTC event.
@@ -218,21 +295,30 @@ describe('CalendarService', () => {
     expect(taskEntry.allDay).toBe(false);
   });
 
-  it('builds a 6x7 month grid starting on Monday', async () => {
+  /**
+   * A day-rung item stores `start_at = NULL` (ADR 0008 §2.2), so the calendar
+   * must not window by the stored instant — otherwise 「周五」 tasks silently
+   * disappear from the calendar even though they belong on it. This locks the
+   * `repo.list()` + JS-window read that replaced the old unfiltered-task read.
+   */
+  it('shows a day-granularity task (no start instant) on its own date', async () => {
     const h = makeHarness();
-    const grid = h.calendarService.monthGrid('2026-09-06' as LocalDate);
-    expect(grid.weeks).toHaveLength(6);
-    expect(grid.weeks.every((w) => w.length === 7)).toBe(true);
-    // 2026-09-01 is a Tuesday → grid starts Monday 2026-08-31
-    expect(grid.weeks[0]![0]).toBe('2026-08-31');
-    expect(grid.weeks[0]![6]).toBe('2026-09-06');
-  });
+    const list = await h.uow.lists.create({ name: '工作', color: '#4a6d8c' }, h.now);
+    const task = await h.taskService.createInbox('交周报', list.id);
+    await h.taskService.schedule(task.id, { kind: 'day', date: '2026-09-08' as LocalDate });
 
-  it('returns the Monday-first week for a date', () => {
-    const h = makeHarness();
-    const days = h.calendarService.weekDays('2026-09-06' as LocalDate);
-    expect(days[0]).toBe('2026-08-31');
-    expect(days[6]).toBe('2026-09-06');
+    const day = await h.calendarService.entriesBetween(
+      startOfDay('2026-09-08' as LocalDate),
+      endOfDay('2026-09-08' as LocalDate),
+    );
+    expect(day.map((e) => e.id)).toContain(task.id);
+
+    // …and nowhere else: it must not leak into a neighbouring day.
+    const before = await h.calendarService.entriesBetween(
+      startOfDay('2026-09-07' as LocalDate),
+      endOfDay('2026-09-07' as LocalDate),
+    );
+    expect(before.map((e) => e.id)).not.toContain(task.id);
   });
 });
 

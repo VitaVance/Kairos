@@ -1,5 +1,7 @@
 import type { CalendarEvent, Instant, Task, TaskList } from '../domain/types.js';
-import type { Clock, UnitOfWork } from '../ports/repository.js';
+import type { Item } from '../domain/item.js';
+import { itemFromEvent, itemFromTask } from '../domain/item.js';
+import type { Clock, ItemRepository, UnitOfWork } from '../ports/repository.js';
 
 export interface BackupPayload {
   readonly tasks: readonly Task[];
@@ -28,6 +30,12 @@ export interface ImportOutcome {
  */
 export class ImportService {
   constructor(private readonly deps: { uow: UnitOfWork; clock: Clock }) {}
+
+  private items(): ItemRepository {
+    const repo = this.deps.uow.items;
+    if (!repo) throw new Error('这个 UnitOfWork 不提供 items（schema v6 起必需）');
+    return repo;
+  }
 
   async apply(payload: BackupPayload, mode: ImportMode): Promise<ImportOutcome> {
     // Validate BEFORE touching storage. A `replace` import wipes everything
@@ -63,41 +71,75 @@ export class ImportService {
       }
     }
 
-    const tasksById = new Map((await this.deps.uow.tasks.list()).map((t) => [t.id, t]));
+    // One table now: tasks and events both restore into `items`. The backup's
+    // `Task` / `CalendarEvent` shapes are the user-facing promise and do not
+    // change — only how they land here does, through the same functions the v6
+    // migration uses.
+    const items = await this.items().list();
+    const itemsById = new Map(items.map((i) => [i.id, i]));
+
     for (const task of payload.tasks) {
-      const current = tasksById.get(task.id);
-      if (!current) {
-        await this.deps.uow.tasks.restore(task);
-        outcome.addedTasks += 1;
-      } else if (isNewer(task, current)) {
-        await this.deps.uow.tasks.update(task.id, task, now);
-        outcome.updated += 1;
-      } else {
-        outcome.skipped += 1;
-      }
+      const result = await this.restoreOrUpdate(itemsById, itemFromTask(task), isNewer, now);
+      if (result === 'added') outcome.addedTasks += 1;
+      else if (result === 'updated') outcome.updated += 1;
+      else outcome.skipped += 1;
     }
 
-    // Events are keyed by an all-time window: restore must not miss old ones.
-    const eventsById = new Map(
-      (await this.deps.uow.events.list({
-        from: '0000-01-01T00:00:00.000Z' as Instant,
-        to: '9999-12-31T23:59:59.999Z' as Instant,
-      })).map((e) => [e.id, e]),
-    );
     for (const event of payload.events) {
-      const current = eventsById.get(event.id);
-      if (!current) {
-        await this.deps.uow.events.restore(event);
-        outcome.addedEvents += 1;
-      } else if (isNewer(event, current)) {
-        await this.deps.uow.events.update(event.id, event, now);
-        outcome.updated += 1;
-      } else {
-        outcome.skipped += 1;
-      }
+      const result = await this.restoreOrUpdate(itemsById, itemFromEvent(event), isNewer, now);
+      if (result === 'added') outcome.addedEvents += 1;
+      else if (result === 'updated') outcome.updated += 1;
+      else outcome.skipped += 1;
     }
 
     return outcome;
+  }
+
+  /**
+   * Restore-if-missing, update-if-newer, skip otherwise — keyed on the item id.
+   * Mirrors the pre-v6 per-table merge: a new id is inserted verbatim (so the
+   * file's `updatedAt` survives), an existing older row is overwritten and
+   * stamped with `now` (the same instant the old task/event update used).
+   */
+  private async restoreOrUpdate(
+    itemsById: Map<string, Item>,
+    item: Item,
+    isNewer: (incoming: { updatedAt: string }, current: { updatedAt: string }) => boolean,
+    now: Instant,
+  ): Promise<'added' | 'updated' | 'skipped'> {
+    const current = itemsById.get(item.id);
+    if (!current) {
+      await this.items().restore(item);
+      itemsById.set(item.id, item);
+      return 'added';
+    }
+    if (!isNewer(item, current)) return 'skipped';
+
+    // Patch with the item's whole field set so the stored row matches the file
+    // exactly. `id` and `createdAt` are not patchable; the repository stamps
+    // `updatedAt` from `now`.
+    await this.items().update(
+      item.id,
+      {
+        listId: item.listId,
+        title: item.title,
+        notes: item.notes,
+        status: item.status,
+        important: item.important,
+        urgent: item.urgent,
+        granularity: item.granularity,
+        startAt: item.startAt,
+        endAt: item.endAt,
+        dueDate: item.dueDate,
+        duePeriod: item.duePeriod,
+        blocksTime: item.blocksTime,
+        recurrence: item.recurrence,
+        completedAt: item.completedAt,
+      },
+      now,
+    );
+    itemsById.set(item.id, item);
+    return 'updated';
   }
 
   /**
@@ -141,14 +183,10 @@ export class ImportService {
   }
 
   private async wipe(): Promise<void> {
-    const tasks = await this.deps.uow.tasks.list();
-    for (const task of tasks) await this.deps.uow.tasks.remove(task.id);
-
-    const events = await this.deps.uow.events.list({
-      from: '0000-01-01T00:00:00.000Z' as Instant,
-      to: '9999-12-31T23:59:59.999Z' as Instant,
-    });
-    for (const event of events) await this.deps.uow.events.remove(event.id);
+    // One table: clearing every item, then the lists they point at.
+    for (const item of await this.items().list()) {
+      await this.items().remove(item.id);
+    }
 
     const lists = await this.deps.uow.lists.list();
     for (const list of lists) await this.deps.uow.lists.remove(list.id);

@@ -128,6 +128,41 @@
 }
 
 /*
+ * The one submit control, sitting inside the field at its trailing edge.
+ *
+ * `.tl-icon-btn` is transparent on a transparent field, so the plus alone reads
+ * as another decorative glyph next to the placeholder text. Three changes make
+ * it read as a button without adding a word of copy: the icon takes the
+ * secondary text colour (the placeholder beside it is tertiary, so the button
+ * is strictly darker), the stroke is heavier than the 15px decoration it
+ * replaced, and it gets the standard hover ground. `:disabled` is deliberately
+ * not touched — the button never disables (see QuadrantScreen).
+ *
+ * Sized by the small-control token rather than the default 32px so it sits
+ * inside the 34px field with a visible margin; touch pointers get 44px below.
+ */
+.qz-card__add-btn {
+  flex: none;
+  inline-size: var(--tl-control-h-sm);
+  block-size: var(--tl-control-h-sm);
+  color: var(--tl-text-secondary);
+}
+.qz-card__add-btn:hover:not(:disabled) {
+  color: var(--tl-text);
+}
+.qz-card__add-btn svg {
+  stroke-width: 2.25;
+}
+@media (any-pointer: coarse) {
+  /* A 44px target inside a 32px field would be clipped; the field grows to
+     the button instead (`.tl-field` has no fixed block size). */
+  .qz-card__add-btn {
+    inline-size: 44px;
+    block-size: 44px;
+  }
+}
+
+/*
  * The card's one scroll container. Open rows, the in-flight leaving row and
  * the completed disclosure all live here, so however long either list grows
  * the card's painted box never changes: `flex: 1` + `min-height: 0` lets the
@@ -1915,6 +1950,28 @@
 .tk-quickadd .tl-field {
   background: var(--tl-surface-subtle);
   border-color: var(--tl-border);
+}
+
+/* Submit button for the flat-list capture box — same rule as the quadrant
+   card's (`.qz-card__add-btn`): secondary ink against a tertiary placeholder,
+   a heavier plus, and the shared hover ground. Never disabled. */
+.tk-quickadd__submit {
+  flex: none;
+  inline-size: var(--tl-control-h-sm);
+  block-size: var(--tl-control-h-sm);
+  color: var(--tl-text-secondary);
+}
+.tk-quickadd__submit:hover:not(:disabled) {
+  color: var(--tl-text);
+}
+.tk-quickadd__submit svg {
+  stroke-width: 2.25;
+}
+@media (any-pointer: coarse) {
+  .tk-quickadd__submit {
+    inline-size: 44px;
+    block-size: 44px;
+  }
 }
 
 /* Quadrant row chevron: same shape and behaviour as the flat row's, sized to

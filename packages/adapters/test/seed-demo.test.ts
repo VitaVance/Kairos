@@ -1,6 +1,6 @@
 import { DatabaseSync } from 'node:sqlite';
 import { describe, expect, it } from 'vitest';
-import { duePrecisionOf, isSystemInbox, isUrgentByClock, quadrantOf } from '@todolist/core';
+import { duePrecisionOf, isSystemInbox, isUrgentByClock, itemLocalDate, quadrantOf, taskFromItem } from '@todolist/core';
 import type { Instant, Task, TaskList } from '@todolist/core';
 import {
   CryptoIdGenerator,
@@ -29,12 +29,21 @@ function memoryDeps(language: string | null = 'en'): SeedDeps {
 }
 
 async function snapshot(uow: SeedDeps['uow']) {
-  const [lists, tasks, events] = await Promise.all([
-    uow.lists.list(),
-    uow.tasks.list(),
-    uow.events.list(),
-  ]);
-  return { lists, tasks, events };
+  /*
+   * 演示数据现在写进 `items`（ADR 0008）。这里仍然按「任务 / 日程」两个
+   * 形状切分，是因为用户可见的仍然是那两件事：`blocksTime` 决定一条条目
+   * 是占用（日程）还是意图（任务）。切分靠共用的 `taskFromItem`，不靠
+   * 第二张表 —— 断言仍然落在 `Task` 上，`duePrecisionOf` / `quadrantOf`
+   * 这些纯函数照旧可用。
+   */
+  const repo = uow.items;
+  if (!repo) throw new Error('seed tests need a UnitOfWork with items');
+  const [lists, items] = await Promise.all([uow.lists.list(), repo.list()]);
+  return {
+    lists,
+    tasks: items.filter((i) => !i.blocksTime).map(taskFromItem),
+    events: items.filter((i) => i.blocksTime),
+  };
 }
 
 /** Local calendar day of an instant, matching how the seed places wall clocks. */
@@ -217,9 +226,9 @@ describe('seed corpora — both languages teach the same lessons', () => {
         expect(events.length).toBeLessThanOrEqual(12);
 
         const today = todayLocal();
-        expect(events.some((e) => localDay(e.startAt) === today)).toBe(true);
+        expect(events.some((e) => e.startAt !== null && localDay(e.startAt) === today)).toBe(true);
 
-        const slots = events.map((e) => `${localDay(e.startAt)} ${new Date(e.startAt).getHours()}`);
+        const slots = events.map((e) => `${itemLocalDate(e.startAt!)} ${new Date(e.startAt!).getHours()}`);
         expect(new Set(slots).size).toBe(slots.length);
       });
     });
@@ -355,8 +364,7 @@ describe('seed + reset on real SQLite', () => {
 
     const uow = deps.uow as SqliteUnitOfWork;
     expect(await uow.lists.list()).toHaveLength(0);
-    expect(await uow.tasks.list()).toHaveLength(0);
-    expect(await uow.events.list()).toHaveLength(0);
+    expect(await uow.items!.list()).toHaveLength(0);
     expect(await uow.settings.get(ONBOARDING_DISMISSED_KEY)).not.toBeNull();
 
     const violations = await driver.query<Record<string, unknown>>('PRAGMA foreign_key_check');

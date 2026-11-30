@@ -1,5 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import type { Instant, LocalDate, Task, TaskId } from '@todolist/core';
+import { localDateOf } from '@todolist/core';
 import { initI18n } from '@todolist/ui';
 import { dueGroupOf, groupTasksByDue } from '../src/task/TaskListScreen';
 
@@ -126,5 +127,60 @@ describe('groupTasksByDue', () => {
     const before = tasks.map((t) => t.id);
     groupTasksByDue(tasks, WEDNESDAY);
     expect(tasks.map((t) => t.id)).toEqual(before);
+  });
+});
+
+/*
+ * 清单分组与行上的「迟到」必须同口径。
+ *
+ * 旧实现只比日期：一件事今天 09:00 到期、现在是 10:00，`diff === 0` 让它
+ * 落进「今天」组；同一行的 `isOverdue` 却已经把它标红（四象限里它也已经
+ * 自己走进 Q1）。下面第一条就是那个反证 —— 不传 `now` 时仍得到 `today`，
+ * 传了才变成 `overdue`，两种读法的差别写在测试里。
+ */
+describe('dueGroupOf — 时钟比日期更细时以时钟为准', () => {
+  // 本机时区的今天；用 localDateOf 求出来，避免测试依赖运行机器的时区。
+  const today = localDateOf('2026-09-09T10:00:00.000Z' as Instant) as LocalDate;
+  const at = (hhmm: string) => {
+    const [h, m] = hhmm.split(':').map(Number) as [number, number];
+    const d = new Date('2026-09-09T00:00:00.000Z');
+    d.setUTCHours(h, m, 0, 0);
+    return d.toISOString() as Instant;
+  };
+
+  it('不传 now 时保留纯日期语义（旧行为，仍然是合法调用）', () => {
+    const t = task('a', today, { dueAt: at('09:00'), allDay: false });
+    expect(dueGroupOf(t, today, 4)).toBe('today');
+  });
+
+  it('传了 now 时，今天已过点的事落进 overdue', () => {
+    const t = task('b', today, { dueAt: at('09:00'), allDay: false });
+    expect(dueGroupOf(t, today, 4, '2026-09-09T10:00:00.000Z' as Instant)).toBe('overdue');
+  });
+
+  it('今天还没到点的事仍然留在 today', () => {
+    const t = task('c', today, { dueAt: at('18:00'), allDay: false });
+    expect(dueGroupOf(t, today, 4, '2026-09-09T10:00:00.000Z' as Instant)).toBe('today');
+  });
+
+  it('全天的事在自己的当天不算迟到', () => {
+    // `isOverdue` 对 day 档用次日零点作边界 —— 分组必须跟着它，不能
+    // 因为「今天已经过去十个小时」就把一件全天的事判成迟到。
+    const t = task('d', today, { dueAt: '2026-09-09T00:00:00.000Z' as Instant, allDay: true });
+    expect(dueGroupOf(t, today, 4, '2026-09-09T10:00:00.000Z' as Instant)).toBe('today');
+  });
+
+  it('分组时时钟规则也作用于整批任务', () => {
+    const past = task('e', today, { dueAt: at('09:00'), allDay: false });
+    const future = task('f', today, { dueAt: at('18:00'), allDay: false });
+    const groups = groupTasksByDue(
+      [past, future],
+      today,
+      (k) => k,
+      '2026-09-09T10:00:00.000Z' as Instant,
+    );
+    expect(groups.map((g) => g.key)).toEqual(['overdue', 'today']);
+    expect(groups[0]!.tasks.map((t) => t.id)).toEqual(['e']);
+    expect(groups[1]!.tasks.map((t) => t.id)).toEqual(['f']);
   });
 });

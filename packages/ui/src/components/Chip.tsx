@@ -15,6 +15,15 @@ export interface ChipProps {
    * 缺省时不加任何精度修饰 —— 调用方没给信息比给错信息好。
    */
   granularity?: 'none' | 'day' | 'period' | 'time';
+  /**
+   * 这是不是一个**跨天条目在非首日**的续段。
+   *
+   * 月视图把一个 22:00→次日 10:00 的日程画在两格里。第二格如果和第一格
+   * 长得完全一样（左侧一整条色条、方角），读起来就是「两个日程」，而不是
+   * 「同一个日程还没完」。续段去掉左侧色条、并让起始角保持方角 —— 和
+   * ADR 0004 里「跨周时按周切段，续段不加圆角、不带前导竖条」是同一条规则。
+   */
+  continuation?: boolean;
   onClick?: () => void;
 }
 
@@ -35,6 +44,7 @@ export function Chip({
   done = false,
   allDay = false,
   granularity,
+  continuation = false,
   onClick,
 }: ChipProps) {
   const style: Record<string, string> = { '--chip-color': color };
@@ -54,6 +64,7 @@ export function Chip({
     done ? 'tl-chip--done' : '',
     allDay ? 'tl-chip--allday' : '',
     granularity ? `tl-chip--${granularity}` : '',
+    continuation ? 'tl-chip--cont' : '',
   ]
     .filter(Boolean)
     .join(' ');

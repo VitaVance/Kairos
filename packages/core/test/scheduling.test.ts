@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   ListService,
   TaskService,
+  addDays,
   compareTasks,
   duePrecisionOf,
   endOfDay,
@@ -136,7 +137,7 @@ describe('isOverdue — time precision keeps the old rule', () => {
   });
 });
 
-describe('compareTasks — period ordering within a day', () => {
+describe('compareTasks — coarse windows first (ADR 0004)', () => {
   const at = (title: string, period: Task['duePeriod'], createdAt = T0): Task =>
     task({
       title,
@@ -148,18 +149,46 @@ describe('compareTasks — period ordering within a day', () => {
       updatedAt: createdAt,
     });
 
-  it('orders morning < afternoon < evening < (no period)', () => {
-    const unsorted = [at('d', null), at('c', 'evening'), at('a', 'morning'), at('b', 'afternoon')];
+  it('orders whole day < morning < afternoon < evening within one date', () => {
+    const unsorted = [at('d', 'evening'), at('c', 'afternoon'), at('b', 'morning'), at('a', null)];
     expect([...unsorted].sort(compareTasks).map((t) => t.title)).toEqual(['a', 'b', 'c', 'd']);
   });
 
-  it('does not disturb the existing instant/creation ordering', () => {
+  it('orders a same-day ladder coarse-first: day → period → time', () => {
+    // The 17:00 row is the point of this test: its instant is later than the
+    // period's forged midnight *and* the period sort would have been retested
+    // by an instant-only comparator — this asserts the ADR rule directly.
+    const day = at('a-day', null);
+    const morning = at('b-morning', 'morning');
+    const evening = at('c-evening', 'evening');
+    const timed = task({ title: 'd-timed', dueDate: DATE, dueAt: instantAtLocal(DATE, '17:00') });
+    const order = [timed, evening, day, morning].sort(compareTasks).map((t) => t.title);
+    expect(order).toEqual(['a-day', 'b-morning', 'c-evening', 'd-timed']);
+  });
+
+  it('still orders timed tasks by clock among themselves', () => {
     const early = task({ title: 'early', dueDate: DATE, dueAt: instantAtLocal(DATE, '08:00') });
     const late = task({ title: 'late', dueDate: DATE, dueAt: instantAtLocal(DATE, '17:00') });
-    const day = at('day', null);
-    const order = [late, day, early].sort(compareTasks).map((t) => t.title);
-    // Day/period tasks sit at local midnight, so they come before both times.
-    expect(order).toEqual(['day', 'early', 'late']);
+    expect([late, early].sort(compareTasks).map((t) => t.title)).toEqual(['early', 'late']);
+  });
+
+  it('still orders across days by instant, not by precision rank', () => {
+    // A timed task tomorrow must never be pulled ahead of a whole-day task
+    // today: the precision rank is a within-a-tie tiebreak, not a global one.
+    const todayDay = at('today-day', null);
+    const tomorrowTimed = task({
+      title: 'tomorrow-timed',
+      dueDate: addDays(DATE, 1),
+      dueAt: instantAtLocal(addDays(DATE, 1), '09:00'),
+    });
+    const order = [tomorrowTimed, todayDay].sort(compareTasks).map((t) => t.title);
+    expect(order).toEqual(['today-day', 'tomorrow-timed']);
+  });
+
+  it('sorts an undated task last among open tasks', () => {
+    const undated = task({ title: 'undated', dueDate: null, dueAt: null, allDay: false });
+    const dated = at('dated', null);
+    expect([undated, dated].sort(compareTasks).map((t) => t.title)).toEqual(['dated', 'undated']);
   });
 });
 

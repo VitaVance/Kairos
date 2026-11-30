@@ -1,4 +1,4 @@
-import { SYSTEM_INBOX_KEY } from '@todolist/core';
+import { SYSTEM_INBOX_KEY, itemFromEvent, itemFromTask } from '@todolist/core';
 import type {
   Clock,
   IdGenerator,
@@ -6,6 +6,7 @@ import type {
   ListId,
   LocalDate,
   NewTask,
+  Task,
   UnitOfWork,
 } from '@todolist/core';
 import { SEED_CORPORA, seedLanguage } from './seed-corpora.js';
@@ -78,7 +79,7 @@ async function markDismissed(deps: SeedDeps): Promise<void> {
  * so it is not used directly here.
  */
 export async function seedDemoData(deps: SeedDeps): Promise<void> {
-  const { uow, clock } = deps;
+  const { uow, clock, ids } = deps;
 
   // A reset (or a user who already has real data) leaves this flag behind.
   // Reading it first is what stops a reset from resurrecting the demo.
@@ -121,10 +122,38 @@ export async function seedDemoData(deps: SeedDeps): Promise<void> {
   const study = await uow.lists.create({ name: corpus.lists.study, color: '#8b79c9' }, now);
   const life = await uow.lists.create({ name: corpus.lists.life, color: '#d99a3d' }, now);
 
-  const createTask = (
-    listId: ListId,
-    input: Omit<NewTask, 'listId'>,
-  ) => uow.tasks.create({ ...input, listId }, now);
+  const items = uow.items;
+  if (!items) throw new Error('seedDemoData requires a UnitOfWork with items (schema v6)');
+
+  /*
+   * Demo rows go through `itemFromTask` / `itemFromEvent` — the **same**
+   * converters the schema v6 migration uses — so a fresh install and an
+   * upgraded one are structurally identical: one rule for the granularity
+   * split and the `blocksTime` backfill, not two.
+   *
+   * 之前这里写的是旧表（`uow.tasks` / `uow.events`）。并入 `items` 之后
+   * 那条路径会写进一张没人读的表，全新安装打开就是空的。
+   */
+  const createTask = (listId: ListId, input: Omit<NewTask, 'listId'>) => {
+    const task: Task = {
+      id: ids.task(),
+      listId,
+      title: input.title,
+      notes: input.notes ?? '',
+      status: 'open',
+      important: input.important ?? false,
+      urgent: input.urgent ?? false,
+      dueAt: input.dueAt ?? null,
+      dueDate: input.dueDate ?? null,
+      allDay: input.allDay ?? false,
+      duePeriod: input.duePeriod ?? null,
+      recurrence: input.recurrence ?? null,
+      completedAt: null,
+      createdAt: now,
+      updatedAt: now,
+    };
+    return items.create(itemFromTask(task), now);
+  };
 
   // --- events: one per day, a comfortable spread across the visible month ----
   // Times are local wall clock, days are offsets from today, so the calendar
@@ -159,14 +188,19 @@ export async function seedDemoData(deps: SeedDeps): Promise<void> {
   ];
 
   for (const e of events) {
-    await uow.events.create(
-      {
+    const startAt = instantAt(e.start[0], e.start[1], e.day);
+    await items.create(
+      itemFromEvent({
+        id: ids.event(),
         title: e.title,
         notes: e.notes ?? '',
         listId: e.listId,
-        startAt: instantAt(e.start[0], e.start[1], e.day),
+        startAt,
         endAt: instantAt(e.end[0], e.end[1], e.day),
-      },
+        allDay: false,
+        createdAt: now,
+        updatedAt: now,
+      }),
       now,
     );
   }
@@ -373,7 +407,7 @@ export async function seedDemoData(deps: SeedDeps): Promise<void> {
   for (const { listId, input, complete } of tasks) {
     const created = await createTask(listId, input);
     if (complete) {
-      await uow.tasks.update(
+      await items.update(
         created.id,
         { status: 'done', completedAt: instantAt(16, 40, -1) },
         now,
@@ -410,14 +444,17 @@ function corpusFor(language: SeedLanguage): DemoCorpus {
  */
 export async function resetAllData(deps: SeedDeps): Promise<void> {
   const { uow } = deps;
+  const items = uow.items;
+  if (!items) throw new Error('resetAllData requires a UnitOfWork with items (schema v6)');
 
   // Snapshot each collection before deleting: the in-memory lists repository
   // returns its live array, so mutating it while iterating would skip rows.
-  for (const task of [...(await uow.tasks.list())]) {
-    await uow.tasks.remove(task.id);
-  }
-  for (const event of [...(await uow.events.list())]) {
-    await uow.events.remove(event.id);
+  //
+  // 条目先删，清单后删：SQLite 上 `items.list_id` 没有 CASCADE，反过来的话
+  // 会留下挂空的条目。(The order note used to be about tasks-before-lists;
+  // with one table it is items-before-lists.)
+  for (const item of [...(await items.list())]) {
+    await items.remove(item.id);
   }
   for (const list of [...(await uow.lists.list())]) {
     await uow.lists.remove(list.id);

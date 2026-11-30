@@ -4,6 +4,7 @@ import {
   addDays,
   compareTasks,
   daysFromToday,
+  isOverdue,
   listDisplayName,
   startOfWeek,
 } from '@todolist/core';
@@ -52,12 +53,30 @@ export const GROUP_LABEL_KEY = {
  * All arithmetic comes from core's `daysFromToday`; nothing here re-derives
  * a date difference.
  */
+export function dueGroupOf(task: Pick<Task, 'dueDate'>, today: LocalDate, lastDayOfWeek: number): DueGroupKey;
 export function dueGroupOf(
-  task: Pick<Task, 'dueDate'>,
+  task: Task,
   today: LocalDate,
   lastDayOfWeek: number,
+  now: Instant,
+): DueGroupKey;
+export function dueGroupOf(
+  task: Pick<Task, 'dueDate'> | Task,
+  today: LocalDate,
+  lastDayOfWeek: number,
+  now?: Instant,
 ): DueGroupKey {
   if (task.dueDate === null) return 'undated';
+  /*
+   * 先问时钟，再问日历。
+   *
+   * 原来这里只比日期：一件「今天 09:00」的事，在 10:00 时 `diff === 0`，
+   * 落进 `today` 组；同一行上的 `isOverdue` 却已经把它标成迟到（四象限
+   * 里它也已经自己走进 Q1）。同一屏两个答案。有完整 Task 且有 `now` 时
+   * 以时钟为准，否则退回纯日期 —— 和 `quadrantOf` 用 `'status' in task`
+   * 区分两种读法是同一条约定。
+   */
+  if (now !== undefined && 'status' in task && isOverdue(task, now)) return 'overdue';
   const diff = daysFromToday(task.dueDate, today);
   if (diff < 0) return 'overdue';
   if (diff === 0) return 'today';
@@ -77,6 +96,7 @@ export function groupTasksByDue(
   tasks: readonly Task[],
   today: LocalDate,
   labelFor: (key: DueGroupKey) => string = (key) => GROUP_LABEL_KEY[key],
+  now?: Instant,
 ): readonly DueGroup[] {
   const lastDayOfWeek = daysFromToday(addDays(startOfWeek(today), 6), today);
 
@@ -89,7 +109,11 @@ export function groupTasksByDue(
     undated: [],
   };
   for (const task of tasks) {
-    buckets[dueGroupOf(task, today, lastDayOfWeek)].push(task);
+    const key =
+      now === undefined
+        ? dueGroupOf(task, today, lastDayOfWeek)
+        : dueGroupOf(task, today, lastDayOfWeek, now);
+    buckets[key].push(task);
   }
 
   const groups: DueGroup[] = [];
@@ -142,8 +166,8 @@ export function TaskListScreen({
   const { t: tLists } = useTranslation('lists');
   const now = useNowInstant(true) as Instant;
   const groups = useMemo(
-    () => groupTasksByDue(tasks, today, (key) => t(GROUP_LABEL_KEY[key])),
-    [tasks, today, t],
+    () => groupTasksByDue(tasks, today, (key) => t(GROUP_LABEL_KEY[key]), now),
+    [tasks, today, t, now],
   );
   const baseId = useId();
 

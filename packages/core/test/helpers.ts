@@ -4,8 +4,11 @@ import type {
   CalendarEvent,
   EventId,
   Instant,
+  Item,
+  ItemPatch,
   ListId,
   NewEvent,
+  NewItem,
   NewList,
   NewTask,
   Task,
@@ -20,6 +23,10 @@ function makeHarness() {
   const lists: TaskList[] = [];
   const tasks: Task[] = [];
   const events: CalendarEvent[] = [];
+  // Storage the services actually use (schema v6). The legacy `tasks`/`events`
+  // repos below are kept only because `UnitOfWork` still declares them; the
+  // services no longer call them, so they stay empty in these tests.
+  const items: Item[] = [];
   let seq = 0;
   const now = '2026-09-06T02:00:00.000Z' as Instant;
 
@@ -131,6 +138,60 @@ function makeHarness() {
         if (i >= 0) events.splice(i, 1);
       },
     },
+    items: {
+      async list(filter) {
+        return items.filter(
+          (item) =>
+            (filter?.listId === undefined || item.listId === filter.listId) &&
+            (filter?.status === undefined || item.status === filter.status) &&
+            (filter?.blocksTime === undefined || item.blocksTime === filter.blocksTime) &&
+            (filter?.from === undefined ||
+              Date.parse(item.endAt ?? item.startAt ?? '1970-01-01T00:00:00.000Z') >
+                Date.parse(filter.from)) &&
+            (filter?.to === undefined ||
+              (item.startAt !== null && Date.parse(item.startAt) < Date.parse(filter.to))),
+        );
+      },
+      async get(id: string) {
+        return items.find((item) => item.id === id) ?? null;
+      },
+      async create(input: NewItem, at: Instant) {
+        const item: Item = {
+          id: `t${++seq}` as TaskId,
+          listId: input.listId ?? ('l1' as ListId),
+          title: input.title,
+          notes: input.notes ?? '',
+          status: 'open',
+          important: input.important ?? false,
+          urgent: input.urgent ?? false,
+          granularity: input.granularity ?? 'none',
+          startAt: input.startAt ?? null,
+          endAt: input.endAt ?? null,
+          dueDate: input.dueDate ?? null,
+          duePeriod: input.duePeriod ?? null,
+          blocksTime: input.blocksTime ?? false,
+          recurrence: input.recurrence ?? null,
+          completedAt: null,
+          createdAt: at,
+          updatedAt: at,
+        };
+        items.push(item);
+        return item;
+      },
+      async restore(item: Item) {
+        items.push(item);
+        return item;
+      },
+      async update(id: string, patch: ItemPatch, at: Instant) {
+        const i = items.findIndex((item) => item.id === id);
+        items[i] = { ...items[i]!, ...patch, updatedAt: at };
+        return items[i]!;
+      },
+      async remove(id: string) {
+        const i = items.findIndex((item) => item.id === id);
+        if (i >= 0) items.splice(i, 1);
+      },
+    },
   };
 
   const taskService = new TaskService({
@@ -154,7 +215,7 @@ function makeHarness() {
     },
   };
 
-  return { uow, taskService, calendarService, deps, lists, tasks, events, now };
+  return { uow, taskService, calendarService, deps, lists, tasks, events, items, now };
 }
 
 export { makeHarness };

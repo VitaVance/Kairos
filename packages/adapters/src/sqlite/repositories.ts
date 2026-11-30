@@ -399,6 +399,7 @@ export class SqliteItemRepository implements ItemRepository {
     status?: Item['status'];
     from?: Instant;
     to?: Instant;
+    blocksTime?: boolean;
   }): Promise<readonly Item[]> {
     const where: string[] = [];
     const params: unknown[] = [];
@@ -409,6 +410,10 @@ export class SqliteItemRepository implements ItemRepository {
     if (filter?.status !== undefined) {
       where.push('status = ?');
       params.push(filter.status);
+    }
+    if (filter?.blocksTime !== undefined) {
+      where.push('blocks_time = ?');
+      params.push(filter.blocksTime ? 1 : 0);
     }
     if (filter?.from !== undefined) {
       where.push("COALESCE(end_at, start_at) > ?");

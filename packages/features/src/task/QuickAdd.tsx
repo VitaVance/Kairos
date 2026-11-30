@@ -1,7 +1,7 @@
 import { useCallback, useState } from 'react';
 import { todayLocal } from '@todolist/core';
 import type { LocalDate, ListId, Quadrant } from '@todolist/core';
-import { PlusIcon, TextField, useTranslation } from '@todolist/ui';
+import { IconButton, PlusIcon, TextField, useTranslation } from '@todolist/ui';
 import { useTasks } from '../data/useTasks';
 import { useAppServices } from '../services';
 import { useToast } from '../undo/UndoProvider';
@@ -89,6 +89,29 @@ export function QuickAdd({ onCreated, today = todayLocal() }: QuickAddProps) {
         placeholder={t('quickAdd.placeholder')}
         label={t('quickAdd.label')}
         aria-keyshortcuts="Enter"
+        /*
+          Pointer users get the same submit path keyboard users already had
+          (Enter). The field is repeated on every screen that shows it, so the
+          button carries the field's own accessible name rather than inventing
+          a second one. It never disables: an empty click just has nothing to
+          add, and a permanently greyed button reads as broken.
+        */
+        trailing={
+          <IconButton
+            variant="quiet"
+            className="tk-quickadd__submit"
+            label={t('quickAdd.label')}
+            onClick={(e) => {
+              if (value.trim().length === 0) {
+                e.currentTarget.closest('.tl-field')?.querySelector('input')?.focus();
+                return;
+              }
+              void submit(value);
+            }}
+          >
+            <PlusIcon size={16} />
+          </IconButton>
+        }
       />
     </div>
   );

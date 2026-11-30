@@ -206,18 +206,45 @@ const PERIOD_RANK: Record<DuePeriod, number> = { morning: 0, afternoon: 1, eveni
 const NO_PERIOD_RANK = 3;
 
 /**
- * Stable ordering used by every list surface: open before done, then by
- * due date, then by half-day bucket, then by creation. Pure so views can rely
- * on one definition.
+ * 精度档的粗细排序：粗窗口在前（ADR 0004「每一种形状在行上的样子」）。
+ *
+ * 文档里的完整阶梯还包含「一段时间」（本月 / 本周 / 起止），但区间尚未进
+ * 模型（C 阶段），所以这里只有已有的四档。加档时**回这张表**，别写第二份：
+ * `packages/features` 那边曾经自己实现过一个 `compareRung`，零调用方。
+ *
+ * 为什么粗在前：一件「下个月」的事如果排在「周五 14:00」后面，用户得先
+ * 扫过所有精确的事才看得见它；而粗窗口的事恰恰最容易被忘，也没有时间点
+ * 会替它提醒。
+ */
+const PRECISION_RANK: Record<DuePrecision, number> = {
+  day: 0,
+  period: 1,
+  time: 2,
+  none: 3,
+};
+
+/**
+ * Stable ordering used by every list surface: open before done, then coarse
+ * windows before fine ones, then by due instant, then by half-day bucket, then
+ * by creation. Pure so views can rely on one definition.
+ *
+ * 时间比较分两层。第一层是精度档：同一天里「某天」→「上午/下午/晚上」→「14:30」
+ * —— 这正是 ADR 0004 要的顺序，也是按 instant 排**做不到**的（day / period
+ * 的 instant 都是伪造的本地午夜，彼此相等）。第二层才是 instant，所以跨日期
+ * 仍然严格按时间先后，不会因为精度档把明天的事排到今天前面。
  *
  * The period tiebreak only applies when the instants are equal — which is the
  * normal case for all-day and period tasks, since both store local midnight.
- * Time-precision tasks have distinct instants and keep their wall-clock order.
  * `duePeriod` is `null` for time tasks, so they rank last within a tie, which
  * is harmless: only an identical instant can tie with them.
  */
 export function compareTasks(a: Task, b: Task): number {
   if (a.status !== b.status) return a.status === 'open' ? -1 : 1;
+
+  const aRank = PRECISION_RANK[duePrecisionOf(a)];
+  const bRank = PRECISION_RANK[duePrecisionOf(b)];
+  if (aRank !== bRank) return aRank - bRank;
+
   const aDue = a.dueAt === null ? Number.POSITIVE_INFINITY : Date.parse(a.dueAt);
   const bDue = b.dueAt === null ? Number.POSITIVE_INFINITY : Date.parse(b.dueAt);
   if (aDue !== bDue) return aDue - bDue;

@@ -1,6 +1,6 @@
 /** Pure time math for the calendar surfaces — no DOM, no React, unit-tested. */
 import type { CalendarEntry, LocalDate } from '@todolist/core';
-import { APP_TIME_ZONE } from '@todolist/core';
+import { APP_TIME_ZONE, addDays } from '@todolist/core';
 import { i18n } from '@todolist/ui';
 
 const HH_MM = /^(\d{2}):(\d{2})$/;
@@ -268,6 +268,55 @@ export function entryTimeLabel(
   if (entry.period) return i18n.getFixedT(null, 'calendar')(`period.${entry.period}`);
   if (entry.allDay) return i18n.getFixedT(null, 'calendar')('allDay');
   return formatRange(entry.startAt, entry.endAt);
+}
+
+export interface EntryDaySpan {
+  /** 首日（应用时区下的本地日期）。 */
+  readonly first: LocalDate;
+  /** 末日（含）。`endAt` 是排他边界，所以这里已经减了 1ms。 */
+  readonly last: LocalDate;
+}
+
+/**
+ * 一个条目真正占住了哪几天。
+ *
+ * 月视图原来只按 `startAt` 分桶，于是一个 22:00→次日 10:00 的日程只画在
+ * 第一格；第二天上午明明被它占着，那一格却是空的。查询层（`entriesBetween`）
+ * 早就按重叠语义返回了它，是渲染层把它丢了。
+ *
+ * `endAt` 排他，所以减去 1ms 才是它覆盖的最后一个瞬间 —— 正好在午夜结束的
+ * 条目因此不会漏进次日。起止倒挂的坏数据（`last < first`）收敛成单日，
+ * 而不是整条丢掉：看得见总比看不见好查。
+ *
+ * 不在这里循环展开 —— `eachOccupiedDay` 负责那一步，因为它需要上界。
+ */
+export function entryDaySpan(
+  entry: Pick<CalendarEntry, 'startAt' | 'endAt'>,
+): EntryDaySpan {
+  const first = localDateKey(entry.startAt) as LocalDate;
+  const endMs = Date.parse(entry.endAt);
+  const lastMs = endMs - 1;
+  const last = Number.isFinite(lastMs)
+    ? (localDateKey(new Date(lastMs).toISOString()) as LocalDate)
+    : first;
+  return { first, last: last < first ? first : last };
+}
+
+/**
+ * `span` 覆盖的本地日期，从 `first` 到 `last`（含）。
+ *
+ * 逐日 +1 走 `addDays`，不按 86_400_000 毫秒步进：夏令时那天是 23 或 25
+ * 小时，毫秒步进会跳过或重复一天。`limit` 是防御性的上界（月视图 42 格），
+ * 用来挡住一条时长夸张的坏数据把循环拖长。
+ */
+export function eachOccupiedDay(span: EntryDaySpan, limit = 400): LocalDate[] {
+  const days: LocalDate[] = [];
+  let day = span.first;
+  while (day <= span.last && days.length < limit) {
+    days.push(day);
+    day = addDays(day, 1);
+  }
+  return days;
 }
 
 /** 24h clock label for the hour gutter, with noon spelled out at 12. */

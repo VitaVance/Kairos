@@ -341,9 +341,15 @@ describe('schedule() contract — memory and SQLite', () => {
         });
 
         // Everything asserted above also holds on a fresh read, not just in
-        // the object the service returned.
-        const reread = await uow.tasks.get(created.id);
-        expect(reread).toMatchObject({ dueAt: null, dueDate: null, allDay: false, duePeriod: null });
+        // the object the service returned. Storage is `items` now, so the
+        // post-schedule row is an unscheduled item.
+        const reread = await uow.items!.get(created.id);
+        expect(reread).toMatchObject({
+          granularity: 'none',
+          startAt: null,
+          dueDate: null,
+          duePeriod: null,
+        });
       });
 
       it('persists every period value', async () => {
@@ -359,7 +365,12 @@ describe('schedule() contract — memory and SQLite', () => {
 
         for (const period of ['morning', 'afternoon', 'evening'] satisfies DuePeriod[]) {
           await service.schedule(created.id, { kind: 'period', date: DATE, period });
-          expect((await uow.tasks.get(created.id))?.duePeriod).toBe(period);
+          // A period item keeps its bucket and carries no start instant.
+          expect(await uow.items!.get(created.id)).toMatchObject({
+            granularity: 'period',
+            duePeriod: period,
+            startAt: null,
+          });
         }
       });
 

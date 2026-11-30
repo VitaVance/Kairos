@@ -4,7 +4,7 @@ import type { CalendarEntry, LocalDate } from '@todolist/core';
 import { addDays, startOfWeek } from '@todolist/core';
 import { Chip, EmptyState, useTranslation } from '@todolist/ui';
 import { useRangeEntries } from '../data/useCalendarEntries';
-import { entryTimeLabel, formatMonthYear, localDateKey, weekdayLabels } from './time-math';
+import { entryTimeLabel, formatMonthYear, localDateKey, weekdayLabels, eachOccupiedDay, entryDaySpan } from './time-math';
 import './calendar.css';
 
 export interface MonthViewProps {
@@ -44,16 +44,36 @@ export function MonthView({ cursor, today, onDayClick, onOpenDay, onCreateAt, on
   const rangeTo = grid[5]?.[6] ?? cursor;
   const { data, loading, error } = useRangeEntries(rangeFrom, rangeTo);
 
+  /**
+   * Bucket every entry by **each** local day it occupies, not just the day it
+   * starts.
+   *
+   * A 22:00→10:00 event used to appear only on its first day even though the
+   * month query already returns it for both (`entriesBetween` uses overlap
+   * semantics). The second day's cell, where the event genuinely occupies the
+   * morning, showed nothing. Multi-day all-day items had the same hole.
+   *
+   * `endAt` is exclusive, so an entry that ends exactly at midnight does not
+   * leak into the next day — `end - 1ms` is the last instant it covers. The
+   * loop is bounded by the grid's own 42 days; an entry longer than that is
+   * clipped by the cell lookup, not by the loop.
+   */
   const byDay = useMemo(() => {
     const map = new Map<string, CalendarEntry[]>();
     for (const entry of data ?? []) {
-      // Bucket by the app-local calendar day. `startAt` is a UTC instant, so
-      // slicing it would file evening events and local-midnight all-day items
-      // on the wrong day (and the wrong month) outside UTC.
-      const key = localDateKey(entry.startAt);
-      const bucket = map.get(key);
-      if (bucket) bucket.push(entry);
-      else map.set(key, [entry]);
+      /*
+        Bucket by the app-local calendar day, for **every** day the entry
+        occupies — not just its first. A 22:00→10:00 event used to appear only
+        on its starting day even though the month query already returns it for
+        both (`entriesBetween` uses overlap semantics); the second cell, where
+        the event genuinely occupies the morning, showed nothing. The date
+        arithmetic lives in `time-math.ts` so Day/Week views can share it.
+      */
+      for (const day of eachOccupiedDay(entryDaySpan(entry))) {
+        const bucket = map.get(day);
+        if (bucket) bucket.push(entry);
+        else map.set(day, [entry]);
+      }
     }
     return map;
   }, [data]);
@@ -135,7 +155,18 @@ export function MonthView({ cursor, today, onDayClick, onOpenDay, onCreateAt, on
                       <Chip
                         key={`${e.source}-${e.id}`}
                         title={e.title}
-                        time={e.period ? entryTimeLabel(e) : undefined}
+                        /*
+                          A chip on a continuation day must not restate the
+                          start time ("22:00") — that is the previous day's
+                          fact and reads as a duplicate. Only the entry's
+                          first day keeps its time label; continuation days
+                          show the title alone, which is what a carry-over
+                          chip means.
+                        */
+                        time={
+                          e.period && localDateKey(e.startAt) === day ? entryTimeLabel(e) : undefined
+                        }
+                        continuation={localDateKey(e.startAt) !== day}
                         color={e.color}
                         done={e.done}
                         allDay={e.allDay}
