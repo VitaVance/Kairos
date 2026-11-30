@@ -111,7 +111,7 @@ describe('EventService', () => {
       endAt: at('2026-09-06T20:00:00Z'),
     });
     await service.remove(e.id);
-    expect(await h.uow.events.get(e.id)).toBeNull();
+    expect(await h.uow.items!.get(e.id)).toBeNull();
     await expect(service.remove(e.id)).rejects.toThrow('日程不存在');
   });
 });
@@ -193,8 +193,12 @@ describe('TaskService recurrence', () => {
     const due = dueTask(task, TODAY);
 
     await tasks.setRecurrence(task.id, { frequency: 'daily', interval: 1 });
-    // Mirror the scheduled task into the harness, then complete it.
-    await h.uow.tasks.update(task.id, { dueDate: due.dueDate, dueAt: due.dueAt, allDay: false }, h.now);
+    // Schedule the task (a time rung), then complete it.
+    await h.uow.items!.update(
+      task.id,
+      { granularity: 'time', dueDate: due.dueDate, startAt: due.dueAt },
+      h.now,
+    );
 
     const { task: done, next } = await tasks.toggleDone(task.id);
 
@@ -218,9 +222,9 @@ describe('TaskService recurrence', () => {
   it('does not advance the date when the same row is clicked again', async () => {
     const { h, tasks, task } = await setup();
     await tasks.setRecurrence(task.id, { frequency: 'weekly', interval: 1, weekdays: [4] });
-    await h.uow.tasks.update(
+    await h.uow.items!.update(
       task.id,
-      { dueDate: TODAY, dueAt: startOfDay(TODAY), allDay: true },
+      { granularity: 'day', dueDate: TODAY, startAt: null },
       h.now,
     );
 
@@ -247,7 +251,11 @@ describe('TaskService recurrence', () => {
     await tasks.setRecurrence(task.id, { frequency: 'daily', interval: 1 });
     // Scheduled a month ago; the harness clock is 2026-09-06.
     const stale = dueTask(task, '2026-08-01' as LocalDate);
-    await h.uow.tasks.update(task.id, { dueDate: stale.dueDate, dueAt: stale.dueAt }, h.now);
+    await h.uow.items!.update(
+      task.id,
+      { granularity: 'time', dueDate: stale.dueDate, startAt: stale.dueAt },
+      h.now,
+    );
 
     const { task: done, next } = await tasks.toggleDone(task.id);
     expect(done.status).toBe('done');
@@ -257,9 +265,9 @@ describe('TaskService recurrence', () => {
   it('advances an all-day recurring task to local midnight of the next day', async () => {
     const { h, tasks, task } = await setup();
     await tasks.setRecurrence(task.id, { frequency: 'daily', interval: 1 });
-    await h.uow.tasks.update(
+    await h.uow.items!.update(
       task.id,
-      { dueDate: TODAY, dueAt: startOfDay(TODAY), allDay: true },
+      { granularity: 'day', dueDate: TODAY, startAt: null },
       h.now,
     );
 
@@ -272,9 +280,9 @@ describe('TaskService recurrence', () => {
     const { h, tasks, task } = await setup();
     // 2026-09-06 is a Sunday. A Friday rule must land on Friday, not Monday.
     await tasks.setRecurrence(task.id, { frequency: 'weekly', interval: 1, weekdays: [4] });
-    await h.uow.tasks.update(
+    await h.uow.items!.update(
       task.id,
-      { dueDate: TODAY, dueAt: startOfDay(TODAY), allDay: true },
+      { granularity: 'day', dueDate: TODAY, startAt: null },
       h.now,
     );
 
@@ -289,9 +297,9 @@ describe('TaskService recurrence', () => {
     const { h, tasks, task } = await setup();
     // The only occurrence is today; `until` makes tomorrow out of range.
     await tasks.setRecurrence(task.id, { frequency: 'daily', interval: 1, until: TODAY });
-    await h.uow.tasks.update(
+    await h.uow.items!.update(
       task.id,
-      { dueDate: TODAY, dueAt: startOfDay(TODAY), allDay: true },
+      { granularity: 'day', dueDate: TODAY, startAt: null },
       h.now,
     );
 
@@ -307,12 +315,12 @@ describe('TaskService recurrence', () => {
   it('completes normally when the stored rule is malformed', async () => {
     const { h, tasks, task } = await setup();
     // Bypass the service guard to simulate a corrupt row.
-    await h.uow.tasks.update(
+    await h.uow.items!.update(
       task.id,
       {
+        granularity: 'day',
         dueDate: TODAY,
-        dueAt: startOfDay(TODAY),
-        allDay: true,
+        startAt: null,
         recurrence: { frequency: 'weekly', interval: 0, weekdays: [] } as unknown as Recurrence,
       },
       h.now,
@@ -328,9 +336,9 @@ describe('TaskService recurrence', () => {
     const { h, tasks, task } = await setup();
     await tasks.setRecurrence(task.id, { frequency: 'monthly', interval: 1, monthDay: 31 });
     // 2026-09-30 is "today"; there is no Sep 31, so the next occurrence is Oct 31.
-    await h.uow.tasks.update(
+    await h.uow.items!.update(
       task.id,
-      { dueDate: '2026-09-30' as LocalDate, dueAt: startOfDay('2026-09-30' as LocalDate), allDay: true },
+      { granularity: 'day', dueDate: '2026-09-30' as LocalDate, startAt: null },
       h.now,
     );
 
@@ -354,18 +362,19 @@ describe('TaskService runaway recurrence repair', () => {
     const { h, tasks, task } = await setup();
     // The reported corruption: repeated clicks drove a Friday rule to 2027-05-14.
     await tasks.setRecurrence(task.id, { frequency: 'weekly', interval: 1, weekdays: [4] });
-    await h.uow.tasks.update(
+    await h.uow.items!.update(
       task.id,
-      { dueDate: '2027-05-14' as LocalDate, dueAt: startOfDay('2027-05-14' as LocalDate), allDay: true },
+      { granularity: 'day', dueDate: '2027-05-14' as LocalDate, startAt: null },
       h.now,
     );
 
     const repaired = await tasks.repairRunawayRecurrences(TODAY);
     expect(repaired).toHaveLength(1);
-    const fixed = await h.uow.tasks.get(task.id);
+    const fixed = await h.uow.items!.get(task.id);
     // Nearest Friday on/after Sunday 2026-09-06 is 2026-09-11.
     expect(fixed?.dueDate).toBe('2026-09-11');
-    expect(fixed?.dueAt).toBe(startOfDay('2026-09-11' as LocalDate));
+    // A day-rung item carries no start instant — the repair must not invent one.
+    expect(fixed?.startAt).toBeNull();
     expect(fixed?.status).toBe('open');
     expect(fixed?.recurrence).toEqual({ frequency: 'weekly', interval: 1, weekdays: [4] });
 
@@ -377,34 +386,34 @@ describe('TaskService runaway recurrence repair', () => {
     const { h, tasks, task } = await setup();
     await tasks.setRecurrence(task.id, { frequency: 'weekly', interval: 1, weekdays: [4] });
     // Deliberately pushed two weeks out: within the drift tolerance.
-    await h.uow.tasks.update(
+    await h.uow.items!.update(
       task.id,
-      { dueDate: '2026-09-25' as LocalDate, dueAt: startOfDay('2026-09-25' as LocalDate), allDay: true },
+      { granularity: 'day', dueDate: '2026-09-25' as LocalDate, startAt: null },
       h.now,
     );
     expect(await tasks.repairRunawayRecurrences(TODAY)).toHaveLength(0);
-    expect((await h.uow.tasks.get(task.id))?.dueDate).toBe('2026-09-25');
+    expect((await h.uow.items!.get(task.id))?.dueDate).toBe('2026-09-25');
 
     // Overdue is lateness, not corruption.
-    await h.uow.tasks.update(
+    await h.uow.items!.update(
       task.id,
-      { dueDate: '2026-01-02' as LocalDate, dueAt: startOfDay('2026-01-02' as LocalDate) },
+      { granularity: 'day', dueDate: '2026-01-02' as LocalDate, startAt: null },
       h.now,
     );
     expect(await tasks.repairRunawayRecurrences(TODAY)).toHaveLength(0);
-    expect((await h.uow.tasks.get(task.id))?.dueDate).toBe('2026-01-02');
+    expect((await h.uow.items!.get(task.id))?.dueDate).toBe('2026-01-02');
   });
 
   it('never touches a completed row', async () => {
     const { h, tasks, task } = await setup();
     await tasks.setRecurrence(task.id, { frequency: 'weekly', interval: 1, weekdays: [4] });
-    await h.uow.tasks.update(
+    await h.uow.items!.update(
       task.id,
-      { dueDate: '2027-05-14' as LocalDate, dueAt: startOfDay('2027-05-14' as LocalDate), allDay: true },
+      { granularity: 'day', dueDate: '2027-05-14' as LocalDate, startAt: null },
       h.now,
     );
-    await h.uow.tasks.update(task.id, { status: 'done' }, h.now);
+    await h.uow.items!.update(task.id, { status: 'done' }, h.now);
     expect(await tasks.repairRunawayRecurrences(TODAY)).toHaveLength(0);
-    expect((await h.uow.tasks.get(task.id))?.dueDate).toBe('2027-05-14');
+    expect((await h.uow.items!.get(task.id))?.dueDate).toBe('2027-05-14');
   });
 });

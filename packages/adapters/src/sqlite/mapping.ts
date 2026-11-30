@@ -286,6 +286,7 @@ export function rowToItem(row: ItemRow): Item {
 export function itemToRow(item: Item): Record<string, unknown> {
   return {
     id: item.id,
+    // '' 表示「无清单」，与内存适配器一致：写 NULL（FK 真正为空），读回 ''。
     list_id: item.listId === '' ? null : item.listId,
     title: item.title,
     notes: item.notes,

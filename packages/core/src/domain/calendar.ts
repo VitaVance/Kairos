@@ -1,22 +1,7 @@
-import type { CalendarEntry, CalendarEvent, Instant, Task, TaskList } from './types.js';
-import { endOfDay } from '../shared/date.js';
+import type { CalendarEntry, CalendarEvent, Task, TaskList } from './types.js';
+import type { Item } from './item.js';
+import { endOfDay, startOfDay } from '../shared/date.js';
 import { duePrecisionOf } from './task.js';
-
-/** Inclusive start, exclusive end range test on ISO instants. */
-export function inRange(at: Instant, from: Instant, to: Instant): boolean {
-  const t = Date.parse(at);
-  return t >= Date.parse(from) && t < Date.parse(to);
-}
-
-/** Two intervals overlap when one starts before the other ends. */
-export function overlaps(
-  aStart: Instant,
-  aEnd: Instant,
-  bStart: Instant,
-  bEnd: Instant,
-): boolean {
-  return Date.parse(aStart) < Date.parse(bEnd) && Date.parse(bStart) < Date.parse(aEnd);
-}
 
 export function eventToEntry(event: CalendarEvent, color: string): CalendarEntry {
   return {
@@ -77,6 +62,64 @@ export function taskToEntry(task: Task, color: string): CalendarEntry | null {
     // 与行上的时间阶梯同源：`duePrecisionOf` 是精度的唯一判定，
     // 在这里再写一遍 switch 就会给它第二份真相。
     granularity: duePrecisionOf(task),
+  };
+}
+
+/**
+ * One `Item` becomes one calendar entry, with no knowledge of which of the old
+ * two tables it used to live in. `granularity` is the only thing that decides
+ * the shape (ADR 0004 §2 / ADR 0008).
+ *
+ * - `none`: not on the calendar at all — an unscheduled intention. `null`.
+ * - `day` / `period`: placed on the all-day strip, spanning the whole local
+ *   date. `period` carries its bucket so the chip can say 「上午」. This is why
+ *   `startAt` being null on the coarse rungs is not a problem: their start is
+ *   `startOfDay(dueDate)`, derived here, not a fabricated stored instant.
+ * - `time`: a real interval. `endAt` null means "a moment", so end = start. The
+ *   exclusive next-midnight end is only for the all-day rungs; a timed item that
+ *   happens to end at a day boundary is not stretched.
+ *
+ * `done` is `status === 'done'`. `period` is null for every rung but `period`,
+ * so a chip never shows a bucket its item does not have.
+ */
+export function itemToEntry(item: Item, color: string): CalendarEntry | null {
+  if (item.dueDate === null) return null;
+
+  if (item.granularity === 'time') {
+    // A time item without a start instant is malformed (the writer always sets
+    // one); treat it as unplaceable rather than inventing a position.
+    if (item.startAt === null) return null;
+    return {
+      source: item.blocksTime ? 'event' : 'task',
+      id: item.id,
+      title: item.title,
+      startAt: item.startAt,
+      endAt: item.endAt ?? item.startAt,
+      allDay: false,
+      color,
+      done: item.status === 'done',
+      period: null,
+      notes: item.blocksTime ? item.notes : undefined,
+      listId: item.listId === '' ? null : item.listId,
+      granularity: 'time',
+    };
+  }
+
+  // day / period → the all-day strip. `startAt` is deliberately null in the item;
+  // the strip positions it from the date.
+  return {
+    source: item.blocksTime ? 'event' : 'task',
+    id: item.id,
+    title: item.title,
+    startAt: startOfDay(item.dueDate),
+    endAt: endOfDay(item.dueDate),
+    allDay: true,
+    color,
+    done: item.status === 'done',
+    period: item.granularity === 'period' ? item.duePeriod : null,
+    notes: item.blocksTime ? item.notes : undefined,
+    listId: item.listId === '' ? null : item.listId,
+    granularity: item.granularity,
   };
 }
 

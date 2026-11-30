@@ -40,6 +40,14 @@ export interface ItemRepository {
     status?: Item['status'];
     from?: Instant;
     to?: Instant;
+    /**
+     * ADR 0006：`true` 只要**占用**（日程），`false` 只要**意图**（任务形态）。
+     * 服务层靠它把一张表拆回两个用例门面 —— 看板读 `false`，日历读 `true`。
+     *
+     * 可选：不传就是全部，和旧的两个仓库各自 `list()` 的并集同义。
+     * 两个适配器必须逐字同义，见 `items-contract.test.ts`。
+     */
+    blocksTime?: boolean;
   }): Promise<readonly Item[]>;
   get(id: string): Promise<Item | null>;
   create(input: NewItem, now: Instant): Promise<Item>;

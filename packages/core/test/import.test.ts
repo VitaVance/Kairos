@@ -50,7 +50,7 @@ describe('ImportService', () => {
 
     expect(outcome.addedLists).toBe(1);
     expect(outcome.addedTasks).toBe(1);
-    const restored = await h.uow.tasks.get('T1' as Task['id']);
+    const restored = await h.uow.items!.get('T1' as Task['id']);
     expect(restored?.listId).toBe('L1');
   });
 
@@ -79,7 +79,7 @@ describe('ImportService', () => {
     ).rejects.toThrow(ImportValidationError);
 
     // Data-loss guard: a replace that fails validation must not have wiped.
-    expect(await h.uow.tasks.get(existing.id)).not.toBeNull();
+    expect(await h.uow.items!.get(existing.id)).not.toBeNull();
   });
 
   it('rejects duplicate ids and inverted event ranges', async () => {
@@ -122,7 +122,7 @@ describe('ImportService', () => {
 
     expect(outcome.addedTasks).toBe(1);
     expect(outcome.updated).toBe(1);
-    expect((await h.uow.tasks.get('T1' as Task['id']))?.title).toBe('改过的标题');
+    expect((await h.uow.items!.get('T1' as Task['id']))?.title).toBe('改过的标题');
   });
 
   it('merge skips an older or equal copy', async () => {
@@ -137,7 +137,7 @@ describe('ImportService', () => {
     const outcome = await service.apply({ lists: [list('L1')], tasks: [older], events: [] }, 'merge');
 
     expect(outcome.updated).toBe(0);
-    expect((await h.uow.tasks.get('T1' as Task['id']))?.title).toBe('新');
+    expect((await h.uow.items!.get('T1' as Task['id']))?.title).toBe('新');
   });
 
   it('replace clears everything first', async () => {
@@ -162,6 +162,6 @@ describe('ImportService', () => {
 
     expect(second.addedTasks).toBe(0);
     expect(second.addedLists).toBe(0);
-    expect((await h.uow.tasks.list()).length).toBe(1);
+    expect((await h.uow.items!.list()).length).toBe(1);
   });
 });

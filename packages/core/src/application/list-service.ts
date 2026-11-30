@@ -1,6 +1,8 @@
 import type { Instant, ListId, NewEvent, NewList, TaskList } from '../domain/types.js';
 import type { CalendarEvent, EventId } from '../domain/types.js';
-import type { Clock, IdGenerator, UnitOfWork } from '../ports/repository.js';
+import type { Item, ItemPatch, NewItem } from '../domain/item.js';
+import { itemLocalDate } from '../domain/item.js';
+import type { Clock, IdGenerator, ItemRepository, UnitOfWork } from '../ports/repository.js';
 
 /**
  * List use cases. Kept separate from TaskService because list lifecycle has
@@ -53,11 +55,18 @@ export class ListService {
    */
   async remove(id: ListId, options: { force?: boolean } = {}): Promise<void> {
     await this.require(id);
-    const tasks = await this.deps.uow.tasks.list({ listId: id });
-    if (tasks.length > 0 && !options.force) {
-      throw new ListNotEmptyError(id, tasks.length);
+    // 清单里的每一件事都是 `items` 里的一行 —— 占用与意图同表。
+    const items = await this.items().list({ listId: id });
+    if (items.length > 0 && !options.force) {
+      throw new ListNotEmptyError(id, items.length);
     }
     await this.deps.uow.lists.remove(id);
+  }
+
+  private items(): ItemRepository {
+    const repo = this.deps.uow.items;
+    if (!repo) throw new Error('这个 UnitOfWork 不提供 items（schema v6 起必需）');
+    return repo;
   }
 
   private async require(id: ListId): Promise<TaskList> {
@@ -70,14 +79,26 @@ export class ListService {
 /**
  * Event use cases. Events are calendar-only (they are not tasks), so this is
  * the write side that CalendarService deliberately does not have.
+ *
+ * 存储层与 `TaskService` 共用一张 `items` 表（ADR 0008）：一个表、两个用例
+ * 门面。日程就是 `blocksTime = true` 的 `time` 档条目 —— 它占用时间
+ * （ADR 0006），所以日历读它，看板不读。对外形状仍是 `CalendarEvent`。
  */
 export class EventService {
   constructor(
     private readonly deps: { uow: UnitOfWork; clock: Clock; ids: IdGenerator },
   ) {}
 
+  private items(): ItemRepository {
+    const repo = this.deps.uow.items;
+    if (!repo) throw new Error('这个 UnitOfWork 不提供 items（schema v6 起必需）');
+    return repo;
+  }
+
   async listBetween(from: Instant, to: Instant): Promise<readonly CalendarEvent[]> {
-    return this.deps.uow.events.list({ from, to });
+    // 日历只读占用：`blocksTime: true`。「某天/半天」的任务是意图，不该在这里。
+    const items = await this.items().list({ from, to, blocksTime: true });
+    return items.map(eventFromItem);
   }
 
   /**
@@ -88,7 +109,8 @@ export class EventService {
    * repository already had `get()`; this only exposes it.
    */
   async get(id: EventId): Promise<CalendarEvent | null> {
-    return this.deps.uow.events.get(id);
+    const item = await this.items().get(id);
+    return item ? eventFromItem(item) : null;
   }
 
   async create(input: NewEvent): Promise<CalendarEvent> {
@@ -97,21 +119,24 @@ export class EventService {
     if (Date.parse(input.endAt) <= Date.parse(input.startAt)) {
       throw new EventValidationError('结束时间必须晚于开始时间');
     }
-    return this.deps.uow.events.create({ ...input, title }, this.deps.clock.now());
+    const item = await this.items().create(eventToItemInput(input, title), this.deps.clock.now());
+    return eventFromItem(item);
   }
 
   async update(
     id: EventId,
     patch: Partial<Omit<CalendarEvent, 'id' | 'createdAt'>>,
   ): Promise<CalendarEvent> {
-    const current = await this.deps.uow.events.get(id);
-    if (!current) throw new EventValidationError(`日程不存在: ${id}`);
+    const currentItem = await this.items().get(id);
+    if (!currentItem) throw new EventValidationError(`日程不存在: ${id}`);
+    const current = eventFromItem(currentItem);
     const startAt = patch.startAt ?? current.startAt;
     const endAt = patch.endAt ?? current.endAt;
     if (Date.parse(endAt) <= Date.parse(startAt)) {
       throw new EventValidationError('结束时间必须晚于开始时间');
     }
-    return this.deps.uow.events.update(id, patch, this.deps.clock.now());
+    const item = await this.items().update(id, itemPatchForEvent(patch), this.deps.clock.now());
+    return eventFromItem(item);
   }
 
   async reschedule(id: EventId, startAt: Instant, endAt: Instant): Promise<CalendarEvent> {
@@ -119,10 +144,66 @@ export class EventService {
   }
 
   async remove(id: EventId): Promise<void> {
-    const current = await this.deps.uow.events.get(id);
+    const current = await this.items().get(id);
     if (!current) throw new EventValidationError(`日程不存在: ${id}`);
-    await this.deps.uow.events.remove(id);
+    await this.items().remove(id);
   }
+}
+
+/** `Item` → `CalendarEvent`. The reverse of `eventToItemInput`, for reads. */
+function eventFromItem(item: Item): CalendarEvent {
+  return {
+    id: item.id as EventId,
+    listId: item.listId === '' ? null : (item.listId as ListId),
+    title: item.title,
+    notes: item.notes,
+    // A time item always has a start; a malformed one reads as a zero-length
+    // moment at the epoch rather than throwing inside a list call.
+    startAt: (item.startAt ?? item.dueDate ?? '1970-01-01T00:00:00.000Z') as Instant,
+    endAt: (item.endAt ?? item.startAt ?? item.dueDate ?? '1970-01-01T00:00:00.000Z') as Instant,
+    allDay: item.granularity !== 'time',
+    createdAt: item.createdAt,
+    updatedAt: item.updatedAt,
+  };
+}
+
+/**
+ * `NewEvent` → the `NewItem` a calendar event is stored as: always the `time`
+ * rung, `blocksTime: true` (ADR 0006), and `dueDate` derived from the start's
+ * local date so the calendar can locate it. An "all-day" event is still a real
+ * interval — its granularity stays `time` (ADR 0008 §2.2).
+ */
+function eventToItemInput(input: NewEvent, title: string): NewItem {
+  return {
+    listId: input.listId ?? '',
+    title,
+    notes: input.notes ?? '',
+    granularity: 'time',
+    startAt: input.startAt,
+    endAt: input.endAt,
+    dueDate: itemLocalDate(input.startAt),
+    blocksTime: true,
+  };
+}
+
+/**
+ * Calendar-editor patch → `ItemPatch`. Only the fields the editor touches:
+ * start/end/title/notes/list. `granularity` and `blocksTime` are NOT written —
+ * a calendar edit must never quietly change "this is a time interval that
+ * occupies time" into something else.
+ */
+function itemPatchForEvent(
+  patch: Partial<Omit<CalendarEvent, 'id' | 'createdAt'>>,
+): ItemPatch {
+  return {
+    ...(patch.title !== undefined ? { title: patch.title } : {}),
+    ...(patch.notes !== undefined ? { notes: patch.notes } : {}),
+    ...(patch.listId !== undefined ? { listId: patch.listId ?? '' } : {}),
+    ...(patch.startAt !== undefined
+      ? { startAt: patch.startAt, dueDate: itemLocalDate(patch.startAt) }
+      : {}),
+    ...(patch.endAt !== undefined ? { endAt: patch.endAt } : {}),
+  };
 }
 
 export class ListValidationError extends Error {

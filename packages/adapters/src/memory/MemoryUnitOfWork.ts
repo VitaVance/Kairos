@@ -216,10 +216,12 @@ export class MemoryUnitOfWork implements UnitOfWork {
       status?: Item['status'];
       from?: Instant;
       to?: Instant;
+      blocksTime?: boolean;
     }): Promise<readonly Item[]> =>
       this.itemRows.filter((item) => {
         if (filter?.listId !== undefined && item.listId !== filter.listId) return false;
         if (filter?.status !== undefined && item.status !== filter.status) return false;
+        if (filter?.blocksTime !== undefined && item.blocksTime !== filter.blocksTime) return false;
         if (filter?.from !== undefined) {
           const end = item.endAt ?? item.startAt;
           if (end === null || Date.parse(end) <= Date.parse(filter.from)) return false;
@@ -239,7 +241,11 @@ export class MemoryUnitOfWork implements UnitOfWork {
       }
       const item: Item = {
         id: this.ids.task(),
-        listId: input.listId,
+        // Mirrors SQLite's `itemToRow`: '' means "no list" and is written as
+        // NULL, read back as ''. Otherwise how an item comes back would depend
+        // on which adapter it was stored in. (Hand-written fakes in tests keep
+        // the default 'l1'; that is their business.)
+        listId: input.listId === undefined || input.listId === '' ? '' : input.listId,
         title: input.title,
         notes: input.notes ?? '',
         status: 'open',
