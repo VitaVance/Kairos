@@ -225,7 +225,11 @@ function MemoryModeBadge() {
         bottom: 12,
         padding: '3px 8px',
         borderRadius: 999,
-        fontSize: 11,
+        /* `xs` (12px), not a literal 11: the only sub-12px text in the app was
+           this dev-only badge, so it was invisible in the type audit and
+           violated the scale for no gain. It is a dev affordance, not a
+           product surface — no reason to invent a step for it. */
+        fontSize: 'var(--tl-font-size-xs)',
         background: 'var(--tl-surface-sunken)',
         color: 'var(--tl-text-secondary)',
         opacity: 0.7,

@@ -125,8 +125,18 @@
     box-shadow var(--tl-duration-fast) var(--tl-ease-standard);
 }
 
+/* Selected list. This used to be `--tl-surface-hover` against a `--tl-surface`
+   column: 1.10:1, which is below the 3:1 floor for a UI boundary and reads as
+   "no selection at all" — the only feedback was the page title changing. The
+   fill/ink pair matches the sidebar's quick filters and the nav rail, so
+   "you are here" is one language in the whole column. */
 .list-sidebar__item--active {
-  background: var(--tl-surface-hover);
+  background: var(--tl-accent-tint);
+}
+
+.list-sidebar__item--active .list-sidebar__name {
+  color: var(--tl-accent-ink);
+  font-weight: var(--tl-font-weight-medium);
 }
 
 .list-sidebar__item--drop {

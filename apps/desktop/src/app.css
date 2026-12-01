@@ -25,6 +25,11 @@ body {
   color: var(--tl-text);
   font-family: var(--tl-font-sans, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', system-ui, sans-serif);
   font-size: var(--tl-font-size-base, 13px);
+  /* Was `normal`, i.e. whichever of Inter's and Microsoft YaHei's metrics won
+     the font fallback — the same 14px text could sit on a 19px or a 21px line
+     depending on which font claimed the glyph. One declared value makes rows
+     and text blocks line up across sizes and languages. */
+  line-height: var(--tl-line-height-normal);
   overflow: hidden;
 }
 

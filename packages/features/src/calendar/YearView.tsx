@@ -53,8 +53,11 @@ export function YearView({ cursor, today, onOpenDay }: YearViewProps) {
   return (
     <div className="yrv">
       <div className="yrv__meta">
-        <span className="yrv__year">{year}</span>
         {/*
+         * The year is the top bar's title; it used to be repeated here at
+         * 28px, giving the same noun two headings one row apart. This row
+         * keeps the legend, which is the key the reader actually needs.
+         *
          * The legend is the only key to the colour ramp, so it is a real list:
          * one filled swatch per step, labelled with the *entry count* that
          * step stands for. Both swatch and label come from `HEAT_BUCKETS`, the

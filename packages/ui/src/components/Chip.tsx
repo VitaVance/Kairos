@@ -50,6 +50,11 @@ export function Chip({
   const style: Record<string, string> = { '--chip-color': color };
   if (tint) style['--chip-tint'] = tint;
   const interactive = typeof onClick === 'function';
+  /* Month and multi-week cells clip the title to one line. Without a native
+     tooltip the truncated half of "下午：回客户邮件" is simply gone — the user
+     has no way to read it short of opening the day. `title` on the outermost
+     element covers the whole chip, including the time label. */
+  const tooltip = time ? `${time} ${title}` : title;
 
   const content = (
     <>
@@ -71,7 +76,7 @@ export function Chip({
 
   if (!interactive) {
     return (
-      <span className={cls} style={style as never}>
+      <span className={cls} style={style as never} title={tooltip}>
         {content}
       </span>
     );
@@ -82,6 +87,7 @@ export function Chip({
       type="button"
       className={cls}
       style={style as never}
+      title={tooltip}
       onClick={(event) => {
         // Chips usually sit inside a clickable container (a month cell that
         // opens the day). Opening the entry must not also trigger the parent.

@@ -161,7 +161,12 @@
   border-radius: var(--tl-radius-xl);
   background: var(--tl-surface);
   color: var(--tl-text);
-  box-shadow: var(--tl-shadow-panel);
+  /* A centred modal gets an ambient lift, not the drawer's sideways one.
+     `--tl-shadow-panel` throws the shadow −12px horizontally because it exists
+     for the task-detail panel that slides in from the right; on a dialog whose
+     own margins are symmetric that off-axis plume reads as "the window is
+     still sliding". Centred surfaces cast in every direction. */
+  box-shadow: var(--tl-shadow-lg);
   overflow: auto;
   scrollbar-width: thin;
 }
@@ -1828,7 +1833,7 @@ button.cal-qec__chip:hover:not(:disabled) {
   }
 }
 
-/* ---------------- Year view ---------------- */
+/* Year view */
 .yrv {
   display: flex;
   flex-direction: column;
@@ -1837,17 +1842,15 @@ button.cal-qec__chip:hover:not(:disabled) {
   min-block-size: 0;
 }
 
+/* The year is already in the top bar (`.top-bar__title`, 20px/600). Printing
+   it again at 28px one row below gave the view two titles for the same noun
+   with a reminder banner wedged between them. The in-content row now carries
+   only the legend — which is what the reader actually needs here: the colour
+   ramp is the key to every cell below it. */
 .yrv__meta {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   gap: var(--tl-space-3);
-}
-
-.yrv__year {
-  font-size: var(--tl-font-size-2xl);
-  font-weight: var(--tl-font-weight-semibold);
-  color: var(--tl-text);
-  font-variant-numeric: tabular-nums;
 }
 
 /* Legend: the ramp, spelled out. Five filled swatches, each labelled with the

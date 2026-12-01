@@ -408,6 +408,17 @@
 
   /* Panel lift needs a darker, denser cast on a dark ground to read at all. */
   --tl-shadow-panel: -12px 0 32px -18px rgb(0 0 0 / 0.55);
+
+  /* The three ambient steps do NOT survive from the light block: rgba(20,20,25)
+     at 4–18% over a #161617 ground is literally invisible, so every popover,
+     toast and card hover in dark mode was flat. Same geometry as the light
+     steps, pure black at roughly double the alpha — a shadow on a dark ground
+     has to darken, not tint. */
+  --tl-shadow-sm: 0 1px 2px rgb(0 0 0 / 0.4);
+  --tl-shadow-md: 0 1px 2px rgb(0 0 0 / 0.35),
+    0 6px 18px -8px rgb(0 0 0 / 0.5);
+  --tl-shadow-lg: 0 2px 4px rgb(0 0 0 / 0.4),
+    0 14px 34px -12px rgb(0 0 0 / 0.6);
 }
 
 /* ============================================================================
@@ -574,6 +585,14 @@
   --tl-cta-bg: #8b8bf0;
   --tl-cta-bg-hover: #9c9cf4;
   --tl-cta-text: #141413;
+
+  /* Same reason as the default dark block: the light ambient steps vanish on
+     a #141413 ground. Pure black, roughly doubled alpha. */
+  --tl-shadow-sm: 0 1px 2px rgb(0 0 0 / 0.4);
+  --tl-shadow-md: 0 1px 2px rgb(0 0 0 / 0.35),
+    0 6px 18px -8px rgb(0 0 0 / 0.5);
+  --tl-shadow-lg: 0 2px 4px rgb(0 0 0 / 0.4),
+    0 14px 34px -12px rgb(0 0 0 / 0.6);
 }
 
 /* ============================================================================
@@ -748,4 +767,12 @@
   --tl-cta-bg: #cd7661;
   --tl-cta-bg-hover: #d98a76;
   --tl-cta-text: #1a1713;
+
+  /* The light editorial steps below are warm-brown casts over a cream ground;
+     over #1a1713 they are invisible. Same geometry, black at doubled alpha. */
+  --tl-shadow-sm: 0 1px 2px rgb(0 0 0 / 0.4);
+  --tl-shadow-md: 0 1px 2px rgb(0 0 0 / 0.35),
+    0 6px 18px -8px rgb(0 0 0 / 0.5);
+  --tl-shadow-lg: 0 2px 4px rgb(0 0 0 / 0.4),
+    0 14px 34px -12px rgb(0 0 0 / 0.6);
 }

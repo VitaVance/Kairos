@@ -304,11 +304,12 @@
     gap: 5px;
     inline-size: 100%;
     min-inline-size: 0;
-    /* 3px block padding and base-adjacent text: at xs the chip sat so thin in
-       a 140px month cell that it read as a highlight rather than a task. The
-       inline padding stays tight because the leading rule and the truncated
-       title need every pixel of a narrow column. */
-    padding: var(--tl-space-dense-2) 6px var(--tl-space-dense-2) 7px;
+    /* Block padding is `dense` (2px), not `dense-2` (3px): the row surfaces
+       use 2px, and both are "one line of a list". The 1px step made chips
+       25px tall beside 24px time ladders for no visual gain. Inline padding
+       stays tight because the leading bar and a truncated title need every
+       pixel of a narrow column. */
+    padding: var(--tl-space-dense) 6px var(--tl-space-dense) 7px;
     border: 0;
     /* The one coloured-block language (docs/DESIGN-LANGUAGE.md §3): tint of the
        event's own hue over the current surface, full-hue leading bar. The base
@@ -321,6 +322,12 @@
     color: var(--tl-block-title-ink);
     font-size: var(--tl-font-size-sm);
     line-height: 1.45;
+    /* 24px floor: at 13px the 1.45 line box is 18.85px, and 18.85 + 4px of
+       padding = 22.85 — a chip that is a third of a pixel taller than the
+       24px time ladders beside it, and short enough that the leading bar
+       reads as a rule rather than a block. The floor makes every chip one
+       height in month and multi-week cells, whatever the font metrics do. */
+    min-block-size: 24px;
     text-align: start;
     cursor: default;
     overflow: hidden;

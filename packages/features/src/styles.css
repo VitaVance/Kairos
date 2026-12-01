@@ -113,8 +113,14 @@
   padding: 1px var(--tl-space-2);
   border-radius: var(--tl-radius-full);
   background: var(--tl-surface-subtle);
-  font-size: var(--tl-font-size-xs);
-  color: var(--tl-text-secondary);
+  /* The count is what the card is *about* — how much is in this quadrant.
+     At xs/400 it was the quietest thing in the header, quieter than the label
+     it quantifies. One step up in size and weight makes it the card's fact,
+     with the quadrant name staying the label it is. */
+  font-size: var(--tl-font-size-sm);
+  font-weight: var(--tl-font-weight-semibold);
+  color: var(--tl-text);
+  font-variant-numeric: tabular-nums;
 }
 
 /* Quiet add row. The shared TextField is already the target look — a
@@ -170,55 +176,86 @@
  * past that scrolls.
  */
 .qz-card__body {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
+  /* The body owns the column tracks; each row subgrids them. Giving every row
+     its own grid made `max-content` resolve per row, so the "why" and time
+     columns landed at a different x on every line (34–43px apart). A subgrid
+     row inherits the body's tracks and still keeps its own box — which the
+     `display: contents` attempt lost: hover never painted, `opacity` and
+     `scale` were no-ops, and the checkbox cell broke the band. */
+  display: grid;
+  grid-template-columns:
+    10px
+    16px
+    minmax(0, 1fr)
+    minmax(0, max-content)
+    minmax(0, max-content)
+    32px;
+  align-items: center;
+  /* `align-content: start` keeps rows packed at the top in a tall card;
+     `gap` is the inter-row rhythm. */
+  align-content: start;
   gap: 2px;
+  flex: 1;
   min-height: 0;
+  /* The rows' horizontal gutter. It lives here, outside the track area, so
+     the subgrid rows inherit tracks that are already inset by it. */
+  padding-inline: 8px;
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
   scrollbar-color: var(--tl-scrollbar-thumb) transparent;
 }
 
-/* The empty quadrant keeps its hint centred in the free space above the
-   completed disclosure rather than pinned to the top of the scroll body. */
+/* Full-width children of the body (empty state, "completed N" disclosure)
+   span every track. */
+.qz-card__empty,
+.qz-card__done {
+  grid-column: 1 / -1;
+}
+
+/* The empty quadrant keeps its hint centred in the free space below the rows
+   and above the completed disclosure. */
 .qz-card__empty {
-  flex: 1;
+  justify-self: stretch;
+  align-self: start;
   display: grid;
   place-content: center;
   min-height: 0;
 }
 
-/* The disclosure is the body's last block: a hairline separates the live rows
-   from the archive at the foot of the card. `margin-block-start: auto` pins it
-   to the bottom when the open list is short (a flex container absorbs its free
-   space into an auto margin) and collapses to nothing when the list overflows,
-   so it never adds scroll height beyond its own line. Collapsed, it is a
-   single quiet line ("已完成 N") — the accumulation the user complained about
-   stays folded away instead of pushing the open list up. */
+/* The disclosure is the body's last row: a hairline separates the live rows
+   from the archive at the foot of the card. In a grid an auto margin would
+   need a spare track, so it simply sits after the rows; the card's
+   `align-content: start` leaves the archive directly under them. Collapsed it
+   is a single quiet line ("已完成 N") instead of pushing the open list up. */
 .qz-card__done {
-  flex: none;
-  margin-block-start: auto;
+  margin-block-start: 6px;
   padding-block-start: 6px;
   border-top: 1px solid var(--tl-border-soft);
 }
 
 .qz-row {
-  display: flex;
+  /* One row of the body grid. `subgrid` takes the body's six column tracks
+     (so every column has one x) and keeps the row's own box (so hover paints
+     one continuous band, `opacity` fades a drag, and `scale` presses).
+
+     The horizontal padding lives on the body, not here: a subgrid row's
+     tracks are resolved against the body's content box, so padding on the row
+     itself made the rows 1px narrower than the tracks they inherit — the six
+     8px gaps then pushed the last cell 3px past the body's edge and every
+     card grew a horizontal scrollbar. */
+  display: grid;
+  grid-template-columns: subgrid;
   align-items: center;
+  grid-column: 1 / -1;
   gap: 8px;
-  /* Border-box: the 8px inline padding is the *inside* of the row. In
-     content-box the 2px block padding was added on top of `min-height`, so
-     a `min-height: 34px` row measured 38px and the checkbox sat 0.5px below
-     the title's optical centre (185.5 vs 185). */
+  /* Border-box: the 2px block padding is the *inside* of the row. In
+     content-box it was added on top of `min-height`, so a 36px row measured
+     38px and the checkbox sat 0.5px below the title's optical centre. */
   box-sizing: border-box;
-  flex: none;
-  /* 2px block padding + a 36px floor = a 32px content box, exactly the height
-     of the chevron/checkbox hit squares. Growing the padding instead would
-     make every row 40px and eat scroll room in the card's fixed track; the
-     calm comes from the 2px inter-row gap and the quieter meta ink. */
-  padding: 2px 8px;
+  /* 2px block padding + a 32px content box = 36px, exactly the height of the
+     chevron/checkbox hit squares. */
+  padding-block: 2px;
   min-height: 36px;
   border-radius: var(--tl-radius-sm);
   /* The body opens the task; completion is the checkbox's job alone. The grab
@@ -228,14 +265,45 @@
   transition: background var(--tl-duration-fast) var(--tl-ease-standard);
 }
 
+/* Cells. The row is a real box again (subgrid), so simple children set the
+   height and the row grows to 36px around them; the ladder and badges keep
+   their own intrinsic height.
+
+   Every cell is placed explicitly. `QuadrantRow` does not render
+   `.qz-row__why` when there is nothing to say, and grid auto-placement would
+   then pull the time ladder and the chevron one track left — one row without
+   a badge would shear its whole card. Explicit columns make a missing cell an
+   empty track instead. */
+.qz-row > * {
+  position: relative;
+}
+
+.qz-row__handle {
+  grid-column: 1;
+}
+.qz-row > .tl-checkbox {
+  grid-column: 2;
+}
+.qz-row__title {
+  grid-column: 3;
+}
+.qz-row__why {
+  grid-column: 4;
+}
+.qz-row > .lad {
+  grid-column: 5;
+}
+.qz-row__open {
+  grid-column: 6;
+}
+
 .qz-row:hover {
   background: var(--tl-surface-hover);
 }
 
-/* Same press feedback as the flat row — both surfaces open the task on a row
-   click, so both must acknowledge that the click landed. Suppressed while dragging:
-   a drag also begins with a press, and shrinking the source row mid-grab would
-   read as a layout glitch rather than feedback. */
+/* Same press feedback as the flat row; suppressed while dragging, because a
+   drag also begins with a press and shrinking the source row mid-grab reads
+   as a layout glitch rather than feedback. */
 .qz-row:active:not(.qz-row--dragging) {
   background: var(--tl-surface-sunken);
   scale: 0.995;
@@ -244,10 +312,12 @@
 /* Drag handle — the only element that claims to be draggable. Hidden until the
    row is hovered or focus lands inside it, so the list stays calm. It is a real
    <button> (keyboard moves live on it) with the UA chrome stripped. */
+/* The row body opens the task and only the checkbox completes it; the grab
+   cursor belongs to the handle. `margin-inline-start: -4px` pulls the grip
+   into the row's 8px gutter without moving the title's x. */
 .qz-row__handle {
   display: inline-grid;
   place-items: center;
-  flex: none;
   inline-size: 10px;
   block-size: 22px;
   margin-inline-start: -4px;
@@ -290,10 +360,9 @@
 }
 
 .qz-row__title {
-  /* Text content: a click here is a row-body click (completes). Kept above the
-     oversized checkbox input so the text keeps its own layer. */
-  position: relative;
-  flex: 1;
+  /* Text content: a click here is a row-body click (completes). The
+     positioning context is shared with every cell (`.qz-row > *`); this rule
+     only needs to make the text an ellipsis target inside its track. */
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -329,10 +398,15 @@
    填充色在浅色皮肤下对白字只有 3.68，ink 系列是为「有颜色的字」准备的。
 -------------------------------------------------------------------------- */
 .qz-row__why {
-  flex: none;
+  /* A track, not a floater: `minmax(0, max-content)` sizes it to the widest
+     badge on the board, and every row's badge starts at that same x. */
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
   font-size: var(--tl-font-size-xs);
   font-weight: 600;
   white-space: nowrap;
+  text-align: end;
 }
 
 .qz-row__why--clock {
@@ -444,8 +518,10 @@
 /* On touch-capable screens the checkbox target grows to 44×44; give each row
    the same height so neighbouring targets never overlap one another. */
 @media (any-pointer: coarse) {
-  .qz-row,
   .tk-row {
+    min-block-size: 44px;
+  }
+  .qz-row {
     min-block-size: 44px;
   }
   .tk-checkline {
@@ -1082,7 +1158,12 @@
   align-items: center;
   gap: var(--tl-space-1);
   flex: none;
-  block-size: 22px;
+  /* Border-box so the 1px frame stays inside the 24px block: in content-box
+     the ladder measured 26px and, once the cells shared the row's 34px track,
+     it poked 2px out of every line and ate the 1px inter-row gap. 24px keeps
+     the shape intact and inside the row. */
+  box-sizing: border-box;
+  block-size: 24px;
   padding-inline: var(--tl-space-compact);
   border: 1px solid transparent;
   border-radius: var(--tl-radius-sm);
@@ -1118,10 +1199,13 @@
   flex: none;
 }
 
-/* 某天 —— 实线方角 + 实心底。最「实」的一档：它真的是整天被占了。 */
+/* 某天 —— 实线方角 + 实心底。最「实」的一档：它真的是整天被占了。
+   底用 `color-mix` 半透明叠在行底上：之前是 `--tl-surface-subtle` 不透明，
+   压在行里等于在 hover 色带上挖了一个洞。「实心」表达的是「形状实心」，
+   而它必须跟着行一起变色。 */
 .lad--day {
   border-color: var(--tl-border-strong);
-  background: var(--tl-surface-subtle);
+  background: color-mix(in oklab, var(--tl-text) 5%, transparent);
   color: var(--tl-text);
   font-weight: var(--tl-font-weight-medium);
 }
@@ -1130,7 +1214,7 @@
 .lad--period {
   border-color: var(--tl-border-strong);
   border-radius: var(--tl-radius-full);
-  background: var(--tl-surface-subtle);
+  background: color-mix(in oklab, var(--tl-text) 5%, transparent);
   color: var(--tl-text);
 }
 
@@ -1461,10 +1545,29 @@
   }
 }
 @media (max-width: 560px) {
-  .qz-row,
   .tk-row {
     gap: var(--tl-space-1);
     padding-inline-end: var(--tl-space-1);
+  }
+  /* The handle's track goes; every row subgrids the new five-column set. The
+     explicit column placements above are offset by one, so re-map them. */
+  .qz-card__body {
+    grid-template-columns: 16px minmax(0, 1fr) minmax(0, max-content) minmax(0, max-content) 32px;
+  }
+  .qz-row > .tl-checkbox {
+    grid-column: 1;
+  }
+  .qz-row__title {
+    grid-column: 2;
+  }
+  .qz-row__why {
+    grid-column: 3;
+  }
+  .qz-row > .lad {
+    grid-column: 4;
+  }
+  .qz-row__open {
+    grid-column: 5;
   }
   /* 抓手在触摸设备上没有指针可言（拖拽仍可长按），先让它让位。 */
   .qz-row__handle {
@@ -1596,13 +1699,19 @@
 .tk-section__title {
   /* Sentence case, normal tracking: the uppercase micro-caps label was the
      single biggest source of "small print" in the panel. The colour still
-     separates it from values, and the size step is what does the work now. */
+     separates it from values, and the size step is what does the work now.
+
+     `sm`, not `xs`: at xs the section heading was *smaller* than the 14px
+     values under it, so "日期" / "重复" / "清单" read as fine print above the
+     content instead of as headings for it. `sm`/600 still sits below the 14px
+     field values in size, which is the correct hierarchy for a label — it is
+     the weight and the darker ink that separate the two, not a smaller size. */
   margin: 0;
-  font-size: var(--tl-font-size-xs);
+  font-size: var(--tl-font-size-sm);
   font-weight: var(--tl-font-weight-semibold);
   letter-spacing: 0;
   text-transform: none;
-  color: var(--tl-text-secondary);
+  color: var(--tl-text);
 }
 
 .tk-section__hint {
@@ -2007,10 +2116,13 @@
 .qz-row__open {
   display: inline-grid;
   place-items: center;
-  flex: none;
+  /* Track cell: the row grid already ends in a 32px track, and the chevron
+     fills it so the hit target is the full square. The −4px pull that used to
+     keep the chevron optically tight is gone: the row's 8px padding already
+     places it, and the negative margin pushed it 3px past the card body,
+     which made every card sprout a horizontal scrollbar. */
   inline-size: var(--tl-control-h);
   block-size: var(--tl-control-h);
-  margin-inline-end: -4px;
   padding: 0;
   border: 0;
   border-radius: var(--tl-radius-sm);
