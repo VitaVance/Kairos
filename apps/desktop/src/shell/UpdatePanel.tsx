@@ -3,6 +3,7 @@ import type { MouseEvent as ReactMouseEvent } from 'react';
 import { Button, useTranslation } from '@kairos/ui';
 import { evaluateUpdate } from '@kairos/features';
 import type { UpdateChecker, UpdateFetchStatus, UpdateSource } from '@kairos/features';
+import { relaunchAfterUpdate } from './tauri-update-checker';
 import './update-panel.css';
 
 /**
@@ -56,9 +57,17 @@ type Phase =
       current: string;
       latest: string;
       availability: 'update-available' | 'up-to-date' | 'invalid-version';
-      notes?: string;
       releaseUrl?: string;
-    };
+    }
+  | {
+      kind: 'installing';
+      latest: string;
+      /** Bytes received so far and the total from the `Started` event, if sent. */
+      received: number;
+      total: number | null;
+    }
+  | { kind: 'installed'; latest: string }
+  | { kind: 'install-failed'; message: string };
 
 export function UpdatePanel({ open, onClose, checker, endpoint = '' }: UpdatePanelProps) {
   const { t } = useTranslation('shell');
@@ -128,7 +137,6 @@ export function UpdatePanel({ open, onClose, checker, endpoint = '' }: UpdatePan
         current: evaluation.currentVersion,
         latest: evaluation.latestVersion,
         availability: evaluation.status,
-        ...(outcome.manifest.notes === undefined ? {} : { notes: outcome.manifest.notes }),
         ...(outcome.manifest.releaseUrl === undefined
           ? {}
           : { releaseUrl: outcome.manifest.releaseUrl }),
@@ -143,6 +151,43 @@ export function UpdatePanel({ open, onClose, checker, endpoint = '' }: UpdatePan
 
   const onlineConfigured = endpoint.length > 0;
   const canCheck = checker !== null && phase.kind !== 'checking' && onlineConfigured;
+
+  /**
+   * Download and install the pending update, then restart into it.
+   *
+   * The restart happens only after `installUpdate` resolves — on Windows the
+   * plugin hands the installer to the OS and files are replaced in place, so
+   * relaunching earlier would start the old binary again.
+   */
+  const install = useCallback(async () => {
+    if (checker === null) return;
+    const latest = phase.kind === 'done' ? phase.latest : '';
+    setPhase({ kind: 'installing', latest, received: 0, total: null });
+
+    try {
+      let received = 0;
+      let total: number | null = null;
+      await checker.installUpdate((event) => {
+        if (event.kind === 'started') {
+          total = event.contentLength ?? null;
+          setPhase({ kind: 'installing', latest, received: 0, total });
+        } else if (event.kind === 'progress') {
+          received += event.chunkLength;
+          setPhase({ kind: 'installing', latest, received, total });
+        }
+      });
+      setPhase({ kind: 'installed', latest });
+      // Give the state a frame to paint before the window goes away.
+      await new Promise((resolve) => setTimeout(resolve, 400));
+      await relaunchAfterUpdate();
+    } catch (error: unknown) {
+      console.warn('[update] 安装更新失败', error);
+      setPhase({
+        kind: 'install-failed',
+        message: error instanceof Error ? error.message : String(error),
+      });
+    }
+  }, [checker, phase]);
 
   // Why the check button is unavailable. `title` is neither keyboard-reachable
   // nor reliably announced, and a `disabled` button cannot be focused to
@@ -228,7 +273,7 @@ export function UpdatePanel({ open, onClose, checker, endpoint = '' }: UpdatePan
                 </p>
               </div>
             </div>
-          ) : phase.availability === 'update-available' ? (
+          ) : phase.kind === 'done' && phase.availability === 'update-available' ? (
             <>
               <div className="up__versions">
                 <span className="up__versions-from">{phase.current}</span>
@@ -237,9 +282,61 @@ export function UpdatePanel({ open, onClose, checker, endpoint = '' }: UpdatePan
                 </span>
                 <span className="up__versions-to">{phase.latest}</span>
               </div>
+              {/* Release notes are GitHub-flavoured Markdown. Rendering them
+                  faithfully would mean shipping a parser for a string that is
+                  one click away on the release page, so the panel says what it
+                  can act on and nothing more. */}
               <p className="up__status-title">{t('update.result.available')}</p>
-              {phase.notes === undefined ? null : <p className="up__notes">{phase.notes}</p>}
             </>
+          ) : phase.kind === 'installing' ? (
+            <>
+              <p className="up__status-title">
+                {t('update.result.installing', {
+                  percent: phase.total === null || phase.total === 0
+                    ? ''
+                    : ` ${Math.min(100, Math.round((phase.received / phase.total) * 100))}%`,
+                })}
+              </p>
+              {/* A determinate bar when the server sent a length, the existing
+                  indeterminate one when it did not. Never a made-up percentage. */}
+              {phase.total === null || phase.total === 0 ? (
+                <span className="up__progress" aria-hidden="true" />
+              ) : (
+                <div
+                  className="up__progress-track"
+                  role="progressbar"
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                  aria-valuenow={Math.min(100, Math.round((phase.received / phase.total) * 100))}
+                >
+                  <span
+                    className="up__progress-fill"
+                    style={{ inlineSize: `${Math.min(100, (phase.received / phase.total) * 100)}%` }}
+                  />
+                </div>
+              )}
+            </>
+          ) : phase.kind === 'installed' ? (
+            <div className="up__status">
+              <svg className="up__status-icon up__status-icon--ok" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+                <circle cx="8" cy="8" r="6" />
+                <path d="M5.5 8.2l1.8 1.8 3.4-3.6" />
+              </svg>
+              <div className="up__status-text">
+                <p className="up__status-title up__status-title--ok">{t('update.result.installed')}</p>
+              </div>
+            </div>
+          ) : phase.kind === 'install-failed' ? (
+            <div className="up__status">
+              <svg className="up__status-icon up__status-icon--danger" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+                <circle cx="8" cy="8" r="6" />
+                <path d="M8 5v3.5M8 11h.01" />
+              </svg>
+              <div className="up__status-text">
+                <p className="up__status-title up__status-title--danger">{t('update.result.installFailed')}</p>
+                <p className="up__status-detail">{phase.message}</p>
+              </div>
+            </div>
           ) : phase.availability === 'invalid-version' ? (
             <div className="up__status">
               <svg className="up__status-icon up__status-icon--danger" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
@@ -271,16 +368,27 @@ export function UpdatePanel({ open, onClose, checker, endpoint = '' }: UpdatePan
         {/* One action, always in the same place. During a check the bar is
             removed entirely rather than showing a disabled button — a control
             that can't be pressed only raises "is it stuck?". */}
-        <div className="up__foot" hidden={phase.kind === 'checking'}>
+        <div className="up__foot" hidden={phase.kind === 'checking' || phase.kind === 'installing' || phase.kind === 'installed'}>
           <span className="up__spacer" />
-          {phase.kind === 'done' && phase.availability === 'update-available' && phase.releaseUrl ? (
-            <Button
-              variant="primary"
-              onClick={() => {
-                if (phase.releaseUrl) window.open(phase.releaseUrl, '_blank', 'noopener,noreferrer');
-              }}
-            >
-              {t('update.result.goToDownload')}
+          {phase.kind === 'done' && phase.availability === 'update-available' ? (
+            <>
+              {phase.releaseUrl === undefined ? null : (
+                <Button
+                  variant="ghost"
+                  onClick={() => {
+                    if (phase.releaseUrl) window.open(phase.releaseUrl, '_blank', 'noopener,noreferrer');
+                  }}
+                >
+                  {t('update.result.releaseNotes')}
+                </Button>
+              )}
+              <Button variant="primary" onClick={() => void install()}>
+                {t('update.result.installNow')}
+              </Button>
+            </>
+          ) : phase.kind === 'install-failed' ? (
+            <Button variant="ghost" onClick={() => void check()} disabled={!canCheck}>
+              {t('update.checkAgain')}
             </Button>
           ) : phase.kind === 'idle' || phase.kind === 'checking' ? (
             <Button variant="primary" onClick={() => void check()} disabled={!canCheck} {...(blocked === null ? {} : { 'aria-describedby': reasonId })}>

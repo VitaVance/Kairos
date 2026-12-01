@@ -122,10 +122,15 @@
       "currentVersion": "Current version",
       "latestVersion": "Manifest version",
       "invalidVersion": "Cannot compare versions: the manifest version is not in a recognised format.",
-      "available": "A new version is available. Download it from the release page and install over this one.",
+      "available": "A new version is available. The app will restart when it finishes installing.",
       "upToDate": "You are on the latest version.",
       "releaseUrlLabel": "Release page (copy into a browser)",
-      "goToDownload": "Open release page"
+      "goToDownload": "Open release page",
+      "releaseNotes": "View release notes",
+      "installNow": "Install now",
+      "installing": "Downloading and installing{{percent}}…",
+      "installed": "Installed. Restarting…",
+      "installFailed": "Install failed. Try again later, or download it from the release page."
     },
     "checkAgain": "Check again"
   }

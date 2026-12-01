@@ -98,7 +98,20 @@ export type UpdateFetchOutcome =
   | { readonly status: Exclude<UpdateFetchStatus, 'manifest-read'> };
 
 /**
- * The only update capability the UI is given.
+ * Progress of an in-app install. Mirrors `tauri-plugin-updater`'s DownloadEvent
+ * without leaking the plugin's types into the feature layer.
+ *
+ * `installing` is a real phase, not a cosmetic one: on Windows the passive
+ * installer detaches and the app is about to be replaced, so the UI must stop
+ * offering controls that will not survive.
+ */
+export type UpdateInstallEvent =
+  | { readonly kind: 'started'; readonly contentLength?: number }
+  | { readonly kind: 'progress'; readonly chunkLength: number; readonly contentLength?: number }
+  | { readonly kind: 'installed' };
+
+/**
+ * The update capability the UI is given.
  *
  * Implementations MUST be side-effect free until a method is called. They MUST
  * NOT be wired to a startup effect or an interval.
@@ -110,6 +123,19 @@ export interface UpdateChecker {
   readonly fetchManifest: (source: UpdateSource) => Promise<UpdateFetchOutcome>;
   /** Open an `https://` release page in the system browser (user click). */
   readonly openReleasePage: (url: string) => Promise<void>;
+  /**
+   * Download and install the update the last check found, reporting progress.
+   *
+   * The host keeps the verified update handle from `fetchManifest`: the plugin
+   * verifies the artifact's signature at download time, so re-fetching would
+   * mean verifying twice and could install a different build than the one the
+   * user agreed to. When no update is pending this rejects rather than
+   * silently re-checking.
+   *
+   * Resolves when the artifact is installed. On Windows the app is then
+   * replaced and must be restarted; the caller decides how to say so.
+   */
+  readonly installUpdate: (onEvent: (event: UpdateInstallEvent) => void) => Promise<void>;
 }
 
 /** What the UI shows after comparing a manifest with the running version. */

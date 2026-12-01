@@ -227,11 +227,34 @@
   }
 }
 
+/* Determinate bar for the install phase. Same track and fill colour as the
+   indeterminate one above — one download, one visual language. The width is
+   set inline from real byte counts; there is no CSS animation. */
+.up__progress-track {
+  inline-size: 100%;
+  block-size: 2px;
+  border-radius: var(--tl-radius-full);
+  background: var(--tl-surface-sunken);
+  overflow: hidden;
+}
+.up__progress-fill {
+  display: block;
+  block-size: 100%;
+  border-radius: inherit;
+  background: var(--tl-accent-strong);
+  transition: inline-size var(--tl-duration-fast) var(--tl-ease-standard);
+}
+
 @media (prefers-reduced-motion: reduce) {
   /* A bar frozen at its origin is more misleading than no bar: the text already
      says 「正在读取清单…」 and is announced through the live region. */
   .up__progress {
     display: none;
+  }
+  /* The determinate bar is information, not decoration — it keeps its fill,
+     only the width transition goes. */
+  .up__progress-fill {
+    transition: none;
   }
 }
 

@@ -75,6 +75,8 @@ fn show_main_window(app: &AppHandle) {
 /// Network reachability is limited to the update path: `tauri-plugin-updater`
 /// performs a GET for `latest.json` and verifies the artifact signature, and
 /// `tauri-plugin-opener` hands an `https://` release page to the system browser.
+/// `tauri-plugin-process` opens no network at all — it restarts the app after an
+/// in-place update so the user is not left on the replaced binary's old window.
 /// **No business data ever leaves the machine** — there is no sync, no account
 /// and no telemetry, which is what 「纯本地」 means here.
 ///
@@ -85,6 +87,7 @@ pub fn run() {
         .plugin(tauri_plugin_sql::Builder::default().build())
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
+        .plugin(tauri_plugin_process::init())
         .plugin(tauri_plugin_opener::init())
         .manage(Exiting(AtomicBool::new(false)))
         .manage(TrayLanguage(Mutex::new("en".to_string())))

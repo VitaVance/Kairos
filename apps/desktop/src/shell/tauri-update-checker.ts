@@ -1,7 +1,7 @@
 import type {
   UpdateChecker,
   UpdateFetchOutcome,
-  UpdateManifest,
+  UpdateInstallEvent,
   UpdateSource,
 } from '@kairos/features';
 import { isTauri } from '../host';
@@ -22,6 +22,7 @@ import { isTauri } from '../host';
  */
 
 type UpdaterModule = typeof import('@tauri-apps/plugin-updater');
+type UpdateHandle = Awaited<ReturnType<UpdaterModule['check']>>;
 
 let updaterPromise: Promise<UpdaterModule | null> | null = null;
 
@@ -34,6 +35,14 @@ function loadUpdater(): Promise<UpdaterModule | null> {
   }
   return updaterPromise;
 }
+
+/**
+ * The update the last check found, kept alive so `installUpdate` can install
+ * the exact artifact the user was shown — and the exact one whose signature
+ * the plugin already resolved from the manifest. Throwing it away was why the
+ * panel could only link to the release page.
+ */
+let pendingUpdate: UpdateHandle = null;
 
 /** The running app's version, injected at build time. */
 const APP_VERSION: string =
@@ -109,14 +118,20 @@ async function readEndpointManifest(url: string): Promise<UpdateFetchOutcome> {
     // `null` means "up to date"; report our own version so the panel can say so
     // in the same shape as every other outcome.
     if (update === null) {
+      pendingUpdate = null;
       return { status: 'manifest-read', manifest: { version: APP_VERSION } };
     }
 
-    const manifest: UpdateManifest = {
-      version: update.version,
-      ...(update.body === undefined || update.body === '' ? {} : { notes: update.body }),
-    };
-    return { status: 'manifest-read', manifest };
+    // Hold the verified handle: `downloadAndInstall` needs it, and it is the
+    // only object that carries the signature the plugin verified.
+    pendingUpdate = update;
+
+    // `notes` is deliberately NOT surfaced. The release body is GitHub-flavoured
+    // Markdown (`## 标题`, `<details>`, `**粗体**`), and rendering it faithfully
+    // would mean shipping a Markdown pipeline for a string the user can read on
+    // the release page anyway. The panel shows the version numbers and installs;
+    // the link to the full notes lives in the panel's release-page action.
+    return { status: 'manifest-read', manifest: { version: update.version } };
   } catch (error: unknown) {
     // A network failure and a bad endpoint are different problems for the user:
     // one means "try later", the other means "the release feed is broken".
@@ -170,5 +185,51 @@ export function createTauriUpdateChecker(): UpdateChecker {
         console.warn('[update] 无法打开发布页', error);
       }
     },
+
+    /**
+     * Download the artifact the last check resolved, verify its signature and
+     * install it in place.
+     *
+     * The plugin's `downloadAndInstall` emits `DownloadEvent`s and, on Windows
+     * with `installMode: passive`, hands the installer to the OS and returns.
+     * The running process still holds the old binary, so the caller must
+     * restart — that is why `installed` is the last event and why the panel
+     * stops offering controls at that point.
+     */
+    installUpdate: async (onEvent: (event: UpdateInstallEvent) => void) => {
+      const update = pendingUpdate;
+      if (update === null) {
+        throw new Error('没有待安装的更新，请先检查更新');
+      }
+
+      await update.downloadAndInstall((event) => {
+        if (event.event === 'Started') {
+          onEvent({
+            kind: 'started',
+            ...(event.data.contentLength === undefined
+              ? {}
+              : { contentLength: event.data.contentLength }),
+          });
+        } else if (event.event === 'Progress') {
+          // The plugin only reports the total on `Started`; carry it forward in
+          // the caller instead of pretending each chunk knows the length.
+          onEvent({ kind: 'progress', chunkLength: event.data.chunkLength });
+        } else {
+          onEvent({ kind: 'installed' });
+        }
+      });
+    },
   };
+}
+
+/**
+ * Restart into the newly installed build.
+ *
+ * Kept next to `installUpdate` because they are one operation from the user's
+ * point of view: downloading without restarting leaves a freshly written
+ * binary that the running process will never show.
+ */
+export async function relaunchAfterUpdate(): Promise<void> {
+  const { relaunch } = await import('@tauri-apps/plugin-process');
+  await relaunch();
 }

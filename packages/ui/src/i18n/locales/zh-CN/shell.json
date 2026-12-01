@@ -122,10 +122,15 @@
       "currentVersion": "当前版本",
       "latestVersion": "清单版本",
       "invalidVersion": "无法比较版本：清单里的版本号格式不正确。",
-      "available": "有新版本可用。请从发布页下载并覆盖安装。",
+      "available": "有新版本可用。安装完成后应用会重启。",
       "upToDate": "当前已是最新版本。",
       "releaseUrlLabel": "发布页（可复制到浏览器打开）",
-      "goToDownload": "前往下载"
+      "goToDownload": "前往下载",
+      "releaseNotes": "查看更新说明",
+      "installNow": "立即安装",
+      "installing": "正在下载并安装{{percent}}…",
+      "installed": "安装完成，正在重启…",
+      "installFailed": "安装失败。可以稍后重试，或从发布页手动下载。"
     },
     "checkAgain": "再次检查"
   }
