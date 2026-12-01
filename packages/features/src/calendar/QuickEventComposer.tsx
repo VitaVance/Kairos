@@ -27,7 +27,7 @@ import {
   weekdayShort,
 } from '../pickers/picker-math';
 import type { MonthKey } from '../pickers/picker-math';
-import { formatMinuteRange, parseHourLabel } from './time-math';
+import { parseHourLabel } from './time-math';
 import './calendar.css';
 
 /**
@@ -101,6 +101,46 @@ const QUADRANT_OPTIONS = [
 ] as const;
 
 /**
+ * How much of the day an entry covers. Mirrors the `period` rung of ADR 0004
+ * plus the two ends of the ladder the bar offers: a whole day, a half day, or
+ * exact clock times.
+ */
+export type Span = 'day' | 'morning' | 'afternoon' | 'evening' | 'time';
+
+/** In display order, with the i18n key for each label. */
+const SPAN_OPTIONS = [
+  { value: 'day' as Span, labelKey: 'event.allDay' },
+  { value: 'morning' as Span, labelKey: 'event.spanMorning' },
+  { value: 'afternoon' as Span, labelKey: 'event.spanAfternoon' },
+  { value: 'evening' as Span, labelKey: 'event.spanEvening' },
+] as const;
+
+/** A half-day bucket is a `period` rung, not a clock range. */
+export function isPeriodSpan(value: Span): value is 'morning' | 'afternoon' | 'evening' {
+  return value === 'morning' || value === 'afternoon' || value === 'evening';
+}
+
+/**
+ * What the bar will write for a given span. A pure description so the ladder's
+ * shape can be tested without a DOM.
+ *
+ * The distinction that matters: a half-day is a **bucket**, not a duration.
+ * Writing 「下午」 as 13:00–18:00 would put a block on the time grid and make it
+ * indistinguishable from a real appointment — the thing ADR 0004 §2 rejects
+ * outright ("drawing 09:00–12:00 would turn it into a block the design
+ * explicitly rejects"). So `morning`/`afternoon`/`evening` become a `period`
+ * schedule, while `day` and `time` stay calendar events.
+ */
+export type CaptureSchedule =
+  | { readonly kind: 'event'; readonly allDay: boolean }
+  | { readonly kind: 'period'; readonly period: 'morning' | 'afternoon' | 'evening' };
+
+export function captureScheduleFor(span: Span): CaptureSchedule {
+  if (isPeriodSpan(span)) return { kind: 'period', period: span };
+  return { kind: 'event', allDay: span === 'day' };
+}
+
+/**
  * Non-modal quick composer for a calendar slot click.
  *
  * A single capture field plus the slot's pre-filled date/time chips and an
@@ -140,7 +180,6 @@ export function QuickEventComposer({
   const titleLabelId = useId();
 
   const today = todayProp ?? todayLocal();
-  const time = timeProp ?? DEFAULT_TIME;
 
   const [mode, setMode] = useState<CaptureMode>(modeProp);
   const [title, setTitle] = useState('');
@@ -152,7 +191,22 @@ export function QuickEventComposer({
   /* Duration in minutes; the end is always derived from start + this, so the
      two can never disagree the way two independent clocks do. */
   const [duration, setDuration] = useState(DEFAULT_DURATION_MIN);
-  const [allDay, setAllDay] = useState(false);
+  /**
+   * Which span the entry covers.
+   *
+   * `day` is a whole day; `morning` / `afternoon` / `evening` are the half-day
+   * buckets ADR 0004 §2 defines — a *semantic* bucket, deliberately not a clock
+   * range. Storing 09:00–12:00 for 「上午」 would turn a bucket into an
+   * appointment, so a half-day is written as `granularity: 'period'` (it covers
+   * the date, and the chip says 上午 instead of 全天).
+   *
+   * `time` is the precise rung: a real start clock plus a duration.
+   */
+  const [span, setSpan] = useState<Span>('time');
+  /* The precise rung's start clock. Seeded from the slot the user clicked, and
+     editable in place — before this the start was whatever the click happened
+     to produce and could not be changed without leaving the bar. */
+  const [startTime, setStartTime] = useState<string>(() => timeProp ?? DEFAULT_TIME);
   /* Kept across a mode flip: the G doc's rule is "carry over, do not convert".
      Turning 15:00–16:00 into a due date is a lossy guess, and a user who
      flipped by accident must not find their value silently rewritten. */
@@ -175,7 +229,8 @@ export function QuickEventComposer({
     setBusy(false);
     setError(null);
     setDuration(DEFAULT_DURATION_MIN);
-    setAllDay(false);
+    setSpan('time');
+    setStartTime(timeProp ?? DEFAULT_TIME);
     // Mirror `createInbox`'s defaults (important:false, urgent:false), so the
     // pre-selected chip is the quadrant the task genuinely lands in.
     setQuadrant('unimportant');
@@ -304,17 +359,29 @@ export function QuickEventComposer({
      when the sum passes midnight. Two independent clocks could disagree (the
      bug that let all-day toggling produce a 25-hour event). */
   const slotEnd = useMemo(() => {
-    const startMin = parseHourLabel(time) ?? 9 * 60;
+    const startMin = parseHourLabel(startTime) ?? 9 * 60;
     const total = startMin + duration;
     return {
       date: total >= 24 * 60 ? addDays(date, 1) : date,
       time: `${String(Math.floor((total % 1440) / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`,
     };
-  }, [date, time, duration]);
+  }, [date, startTime, duration]);
   const crossesDay = slotEnd.date !== date;
-  const rangeLabel = allDay
-    ? t('event.allDay')
-    : formatMinuteRange(parseHourLabel(time) ?? 9 * 60, parseHourLabel(slotEnd.time) ?? 10 * 60);
+  /* A half-day is a bucket, so it has no clock range to print — the chip names
+     the bucket instead (ADR 0004 §2: 「上午」 not 09:00–12:00).
+     On the clock rung the chip deliberately says nothing about the time: the
+     editable start sits right beside it, and printing the same range twice in
+     one row reads as two different values disagreeing. */
+  const spanLabel =
+    span === 'day'
+      ? t('event.allDay')
+      : span === 'morning'
+        ? t('event.spanMorning')
+        : span === 'afternoon'
+          ? t('event.spanAfternoon')
+          : span === 'evening'
+            ? t('event.spanEvening')
+            : null;
 
   const tomorrow = addDays(today, 1);
   const monday = nextMonday(today);
@@ -415,12 +482,27 @@ export function QuickEventComposer({
         if (quadrant !== 'unimportant') {
           await tasks.moveToQuadrant(created.id, quadrant as Quadrant);
         }
+      } else if (isPeriodSpan(span)) {
+        // 上午 / 下午 / 晚上 —— the `period` rung (ADR 0004 §2).
+        //
+        // Written as a task-shaped item with `granularity: 'period'`, not as an
+        // event with a clock range: the whole point of the bucket is that it is
+        // *not* a duration. Storing 09:00–12:00 would draw a block on the time
+        // grid and make 「上午」 indistinguishable from an actual appointment.
+        // `createInbox` is the only task constructor, so the schedule is a
+        // second write — same shape the task branch above already uses.
+        const created = await tasks.createInbox(trimmed, targetList as never);
+        await tasks.schedule(created.id, { kind: 'period', date, period: span });
       } else {
+        const { allDay: wholeDay } = captureScheduleFor(span) as Extract<
+          CaptureSchedule,
+          { kind: 'event' }
+        >;
         await events.create({
           title: trimmed,
-          startAt: instantAtLocal(date, allDay ? '00:00' : time),
-          endAt: instantAtLocal(slotEnd.date, allDay ? '00:00' : slotEnd.time),
-          allDay,
+          startAt: instantAtLocal(date, wholeDay ? '00:00' : startTime),
+          endAt: instantAtLocal(slotEnd.date, wholeDay ? '00:00' : slotEnd.time),
+          allDay: wholeDay,
           listId: targetList as never,
         });
       }
@@ -537,8 +619,9 @@ export function QuickEventComposer({
         </div>
       ) : null}
 
-      {/* Event mode: date + duration. Task mode has no time field — a task's
-          due date is edited in the detail panel, not at capture time. */}
+      {/* Event mode: date, then how much of the day it covers.
+          Task mode has no time field — a task's due date is edited in the
+          detail panel, not at capture time. */}
       {isTask ? null : (
       <div className="cal-qec__chips">
         <button
@@ -557,38 +640,78 @@ export function QuickEventComposer({
         >
           <CalendarIcon size={14} />
           {formatFriendlyDate(date, today, null, lng)}
-          <span className="cal-qec__chip-sep" aria-hidden="true">·</span>
-          {rangeLabel}
-          {crossesDay && !allDay ? (
+          {spanLabel === null ? null : (
+            <>
+              <span className="cal-qec__chip-sep" aria-hidden="true">·</span>
+              {spanLabel}
+            </>
+          )}
+          {crossesDay && span === 'time' ? (
             <span className="cal-qec__plusday" aria-hidden="true">+1</span>
           ) : null}
         </button>
 
+        {/*
+          The start clock, inline.
+
+          It used to be uneditable: the bar only offered durations, so the start
+          was whatever the click produced. 「明天 9:00–10:00 开会」 therefore
+          required clicking the 9:00 cell on a week grid, or leaving for the full
+          editor. ADR 0004 makes 「几点」 a first-class rung — this is where the
+          bar catches up. Two native time inputs, no custom widget: the platform
+          supplies parsing, the picker, and locale formatting.
+        */}
+        {span === 'time' ? (
+          <span className="cal-qec__clock">
+            <input
+              type="time"
+              className="cal-qec__time"
+              value={startTime}
+              disabled={busy}
+              aria-label={t('event.fields.startTime')}
+              onChange={(e) => {
+                if (e.target.value !== '') setStartTime(e.target.value);
+              }}
+            />
+            <span aria-hidden="true">–</span>
+            {/* The end is derived from start + duration, so it is shown but not
+                independently editable: two clocks that can disagree is exactly
+                the bug the derived-`slotEnd` rule exists to prevent. */}
+            <span className="cal-qec__time-end">{slotEnd.time}</span>
+          </span>
+        ) : null}
+
         <span className="cal-qec__durations">
+          {/* Spans first: 全天 / 上午 / 下午 / 晚上. These are the coarse rungs
+              and the ones the user asked for by name. */}
+          {SPAN_OPTIONS.map((opt) => (
+            <button
+              key={opt.value}
+              type="button"
+              className={`cal-qec__dur${span === opt.value ? ' is-active' : ''}`}
+              aria-pressed={span === opt.value}
+              disabled={busy}
+              onClick={() => setSpan(opt.value)}
+            >
+              {t(opt.labelKey)}
+            </button>
+          ))}
+          {/* Then the precise rung's durations. Picking one returns to 几点. */}
           {[30, 60, 120].map((m) => (
             <button
               key={m}
               type="button"
-              className={`cal-qec__dur${duration === m && !allDay ? ' is-active' : ''}`}
-              aria-pressed={duration === m && !allDay}
+              className={`cal-qec__dur${duration === m && span === 'time' ? ' is-active' : ''}`}
+              aria-pressed={duration === m && span === 'time'}
               disabled={busy}
               onClick={() => {
                 setDuration(m);
-                setAllDay(false);
+                setSpan('time');
               }}
             >
               {m >= 60 ? `${m / 60}h` : `${m}m`}
             </button>
           ))}
-          <button
-            type="button"
-            className={`cal-qec__dur${allDay ? ' is-active' : ''}`}
-            aria-pressed={allDay}
-            disabled={busy}
-            onClick={() => setAllDay((v) => !v)}
-          >
-            {t('event.allDay')}
-          </button>
         </span>
       </div>
       )}

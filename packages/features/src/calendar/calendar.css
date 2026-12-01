@@ -529,8 +529,11 @@
 .cal-qec__chips {
   display: flex;
   align-items: center;
-  gap: var(--tl-space-1);
+  /* 这一行现在有四个语义段（日期 / 时刻 / 跨度 / 时长），1px 会让它们读成
+     一团。段间距用 space-2，段内间距仍由各自容器管。 */
+  gap: var(--tl-space-2);
   flex-wrap: wrap;
+  row-gap: var(--tl-space-1);
 }
 
 /* Type toggle sits above the title and reads as the bar's first decision. */
@@ -2182,6 +2185,59 @@ button.cal-qec__chip:hover:not(:disabled) {
   display: inline-flex;
   align-items: center;
   gap: 2px;
+}
+
+/* 开始时刻：原生 time 输入，和芯片同一行。
+   之前这一栏不存在 —— 起点只能由点哪一格决定，进来就改不了。 */
+.cal-qec__clock {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--tl-space-dense);
+  /* 与左侧日期芯片之间留出比芯片内隙更大的间距，否则两段文字在视觉上
+     黏成「明天·09:00 – 10:00 09:00 – 10:00」一句话。 */
+  margin-inline-start: var(--tl-space-2);
+  color: var(--tl-text-tertiary);
+  font-size: var(--tl-font-size-xs);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.cal-qec__time {
+  /* 原生控件自带时钟图标、解析和区域格式，不自己造轮子。
+     只把外壳压到与芯片同高，让整行读起来是一句话而不是一个表单。 */
+  block-size: var(--tl-control-h-sm);
+  /* 9ch 才能完整放下 HH:MM —— 7.5ch 时 Chrome 会把末尾的数字裁掉，
+     显示成「10」而不是「10:00」。原生控件还要给时钟图标留位置。 */
+  inline-size: 10.5ch;
+  min-inline-size: 10.5ch;
+  padding: 0 var(--tl-space-dense-2);
+  border: 1px solid var(--tl-border);
+  border-radius: var(--tl-radius-full);
+  background: var(--tl-surface);
+  color: var(--tl-text);
+  font: inherit;
+  font-size: var(--tl-font-size-xs);
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  /* Chrome 的 time 控件默认带内边距和图标，宽度会被撑开；固定盒模型
+     让两行都对齐到同一条基线。 */
+  box-sizing: border-box;
+}
+
+.cal-qec__time:hover:not(:disabled) {
+  border-color: var(--tl-border-strong);
+}
+
+.cal-qec__time:focus-visible {
+  outline: 2px solid var(--tl-focus-ring);
+  outline-offset: 1px;
+}
+
+.cal-qec__time-end {
+  /* 结束时刻是派生的（起点 + 时长），只读显示，不做成第二个可编辑时钟 ——
+     两个时钟能互相打架，正是 slotEnd 派生规则要防的那个 bug。 */
+  font-variant-numeric: tabular-nums;
+  color: var(--tl-text-tertiary);
 }
 
 .cal-qec__dur {

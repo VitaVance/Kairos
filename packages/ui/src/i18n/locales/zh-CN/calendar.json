@@ -70,7 +70,11 @@
       "q2": "重要不紧急",
       "q3": "不重要但紧急",
       "q4": "不重要不紧急"
-    }
+    },
+    "span": "范围",
+    "spanMorning": "上午",
+    "spanAfternoon": "下午",
+    "spanEvening": "晚上"
   },
   "multiDay": {
     "spanLabel": "显示天数"

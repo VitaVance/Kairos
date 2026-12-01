@@ -70,7 +70,11 @@
       "q2": "Important, not urgent",
       "q3": "Urgent, not important",
       "q4": "Neither"
-    }
+    },
+    "span": "Span",
+    "spanMorning": "Morning",
+    "spanAfternoon": "Afternoon",
+    "spanEvening": "Evening"
   },
   "multiDay": {
     "spanLabel": "Days shown"
