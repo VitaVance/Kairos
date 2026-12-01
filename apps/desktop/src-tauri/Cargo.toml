@@ -1,6 +1,6 @@
 [package]
 name = "kairos-desktop"
-version = "0.5.0"
+version = "0.5.1"
 description = "Local-first todo list and calendar"
 authors = ["you"]
 edition = "2021"
