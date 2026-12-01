@@ -361,9 +361,9 @@ export function TaskDetailPanel({ task, lists, onClose }: TaskDetailPanelProps) 
     if (notesRef.current) notesRef.current.value = task.notes;
   }, [task.id, task.notes]);
 
-  // The panel behaves like a non-modal side sheet: Escape closes it, focus
-  // moves into it when it opens, and it returns focus to whatever opened it
-  // (the row's title button) when it goes away.
+  // The panel behaves like a non-modal side sheet: Escape and an outside click
+  // both close it, focus moves into it when it opens, and it returns focus to
+  // whatever opened it (the row's title button) when it goes away.
   const panelRef = useRef<HTMLElement | null>(null);
   useEffect(() => {
     const previous = document.activeElement as HTMLElement | null;
@@ -372,6 +372,47 @@ export function TaskDetailPanel({ task, lists, onClose }: TaskDetailPanelProps) 
       previous?.focus?.();
     };
   }, [task.id]);
+
+  /**
+   * Click-outside dismissal.
+   *
+   * The panel is `aria-modal="false"` and has no scrim, so there is nothing to
+   * click "on" to dismiss it — without this the only ways out are the small
+   * button in the corner or Escape, and the whole surface behind the sheet
+   * looks available but does nothing. Every other dismissible surface here
+   * (QuickEventComposer, Popover) already closes on an outside pointerdown, so
+   * this follows the same rule rather than inventing a second one.
+   *
+   * Two guards, both load-bearing:
+   *   - `pointerdown`, not `click`: a drag that starts inside the panel and
+   *     ends outside (selecting notes text, dragging the scrollbar) must not
+   *     count as "clicked outside".
+   *   - while the title is being edited, an outside click is "commit and move
+   *     on", which the field's own blur already handles; closing here would
+   *     discard the half-composed title.
+   *
+   * The date/time pickers need no guard here, and this is worth stating because
+   * it looks like they should: `Popover` renders inline where its trigger is
+   * used, so `.tl-popover` really is a DOM descendant of this panel even though
+   * `position: fixed` paints it somewhere else. `contains()` is a tree test, not
+   * a geometry test, so it already exempts every click inside a picker. An
+   * earlier version also checked `document.querySelector('.tl-popover')`; that
+   * branch could never fire and has been removed rather than left to read as
+   * protection it was not providing.
+   */
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+  useEffect(() => {
+    const onPointerDown = (event: PointerEvent) => {
+      const panel = panelRef.current;
+      if (panel !== null && panel.contains(event.target as Node)) return;
+      if (editingTitle) return;
+      onCloseRef.current();
+    };
+    document.addEventListener('pointerdown', onPointerDown, true);
+    return () => document.removeEventListener('pointerdown', onPointerDown, true);
+  }, [editingTitle]);
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape' || e.defaultPrevented) return;
