@@ -14,7 +14,7 @@
 #    checks before installing an update.
 # 2. Windows Authenticode signature (SignPath Foundation, below)
 #    SmartScreen and Windows verify the publisher certificate embedded in the
-#    `.exe` / `.msi`. It is what stops the "unknown publisher" prompt.
+#    `.exe`. It is what stops the "unknown publisher" prompt.
 #
 # ORDERING IS LOAD-BEARING:
 #   Authenticode signing modifies the installer bytes. Tauri's updater `.sig`
@@ -179,9 +179,9 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         run: pnpm tauri:build
 
-      # Step 2: hand the artifacts that need Authenticode signing to SignPath.
-      # Uploaded as a ZIP (default), preserving the `nsis/` and `msi/` layout,
-      # which is what the SignPath artifact configuration must expect.
+      # Step 2: hand the installer that needs Authenticode signing to SignPath.
+      # Uploaded as a ZIP (default), preserving the `nsis/` layout, which is
+      # what the SignPath artifact configuration must expect.
       - name: Upload installers for signing
         if: steps.signpath.outputs.enabled == 'true'
         id: upload-unsigned
@@ -189,9 +189,7 @@ jobs:
         with:
           name: unsigned-installers
           if-no-files-found: error
-          path: |
-            apps/desktop/src-tauri/target/release/bundle/nsis/*-setup.exe
-            apps/desktop/src-tauri/target/release/bundle/msi/*.msi
+          path: apps/desktop/src-tauri/target/release/bundle/nsis/*-setup.exe
 
       # Step 3: submit the signing request and wait for the signed copy.
       #
@@ -230,12 +228,11 @@ jobs:
             base="$(basename "$signed")"
             case "$base" in
               *-setup.exe) dest="${TAURI_BUNDLE_DIR}/nsis" ;;
-              *.msi)       dest="${TAURI_BUNDLE_DIR}/msi" ;;
               *) continue ;;
             esac
             cp -f "$signed" "$dest/$base"
             count=$((count + 1))
-          done < <(find signed-artifacts -type f \( -name '*-setup.exe' -o -name '*.msi' \) -print0)
+          done < <(find signed-artifacts -type f -name '*-setup.exe' -print0)
 
           if [ "$count" -eq 0 ]; then
             echo "::error::No signed installers were downloaded; refusing to publish unsigned artifacts."
@@ -262,7 +259,6 @@ jobs:
           shopt -s nullglob
           files=(
             "${TAURI_BUNDLE_DIR}"/nsis/*-setup.exe
-            "${TAURI_BUNDLE_DIR}"/msi/*.msi
           )
           if [ "${#files[@]}" -eq 0 ]; then
             echo "::error::No installers found to re-sign."

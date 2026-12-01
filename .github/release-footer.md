@@ -4,8 +4,7 @@
 
 | 文件 | 适用场景 |
 | --- | --- |
-| `Kairos_*_x64-setup.exe` | 推荐。安装体积小，支持自动更新 |
-| `Kairos_*_x64_zh-CN.msi` | MSI 安装包，适合批量部署或域环境 |
+| `Kairos_*_x64-setup.exe` | 安装包。体积小，自动更新用的也是它 |
 
 **系统要求：** Windows 10 1809 及以上 / Windows 11。缺少 WebView2 时安装器会自动补装。
 

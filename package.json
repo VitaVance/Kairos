@@ -20,7 +20,6 @@
     "tauri:dev": "pnpm --filter @kairos/desktop tauri dev",
     "tauri:build": "pnpm --filter @kairos/desktop tauri build",
     "desktop:build": "pnpm --filter @kairos/desktop tauri build",
-    "desktop:build:msi": "pnpm --filter @kairos/desktop tauri build --bundles msi",
     "desktop:build:nsis": "pnpm --filter @kairos/desktop tauri build --bundles nsis",
     "desktop:preflight": "node scripts/check-toolchain.mjs",
     "desktop:signing-check": "node scripts/check-signing.mjs",

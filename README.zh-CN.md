@@ -108,8 +108,7 @@ Kairos 的取舍很明确：
 
 | 文件 | 说明 |
 | --- | --- |
-| `Kairos_x.y.z_x64-setup.exe` | **推荐**，安装器较小，支持自动更新 |
-| `Kairos_x.y.z_x64_zh-CN.msi` | MSI 安装包，适合企业批量部署 |
+| `Kairos_x.y.z_x64-setup.exe` | 安装包；体积小，自动更新用的也是它 |
 
 安装后从开始菜单打开即可。
 
@@ -162,7 +161,7 @@ Kairos **不包含**：账号系统、云同步、遥测、崩溃上报、使用
 
 ```bash
 corepack enable && pnpm install
-pnpm tauri build          # 产出 .exe / .msi
+pnpm tauri build          # 产出 .exe / *-setup.exe
 ```
 
 需要 Node.js ≥ 22、pnpm 11、Rust ≥ 1.77、MSVC 工具链。只想在浏览器里看界面的话 `pnpm dev` 即可，不需要 Rust。

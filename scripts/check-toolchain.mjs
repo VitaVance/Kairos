@@ -244,7 +244,6 @@ if (IS_WINDOWS) {
 console.log(c.bold('\nArtifacts will be written to:'));
 const releaseDir = resolve(REPO_ROOT, 'apps/desktop/src-tauri/target/release');
 const sep = IS_WINDOWS ? '\\' : '/';
-console.log(`  MSI : ${[releaseDir, 'bundle', 'msi'].join(sep)}${sep}*.msi`);
 console.log(`  NSIS: ${[releaseDir, 'bundle', 'nsis'].join(sep)}${sep}*-setup.exe`);
 console.log(c.dim(`  exe : ${[releaseDir, 'kairos.exe'].join(sep)}  (portable, no installer)`));
 
@@ -258,7 +257,7 @@ if (failed.length === 0) {
     console.log(c.red('But cargo was missing — treat this as NOT ready.'));
     process.exit(1);
   }
-  console.log(c.dim('  Tip: `pnpm desktop:build` → both .msi and NSIS -setup.exe. Single-target: desktop:build:msi / desktop:build:nsis.'));
+  console.log(c.dim('  Tip: `pnpm desktop:build` → NSIS -setup.exe. Single-target: desktop:build:nsis.'));
   process.exit(0);
 } else {
   console.log(c.red(c.bold(`✗ Not ready for a desktop build — ${failed.length} blocking issue(s):`)));

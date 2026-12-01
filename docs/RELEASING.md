@@ -89,7 +89,7 @@ git push origin v0.1.2
 它会依次做：
 
 1. **verify** — 架构边界 / 类型检查 / 全量测试 / **tag 与版本一致性**。任一失败就停。
-2. **publish** — 构建 `.exe` 和 `.msi`，生成签名后的 `latest.json`，创建 **draft release**。
+2. **publish** — 构建 `.exe`，生成签名后的 `latest.json`，创建 **draft release**。
 3. 你去 Releases 页面检查一遍，点 **Publish release**。
 
 > **为什么是 draft？** 自动更新读的是 `releases/latest/download/latest.json`。

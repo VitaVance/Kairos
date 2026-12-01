@@ -19,7 +19,7 @@
 
 具体落点：
 
-- `apps/desktop/src-tauri/tauri.conf.json`：`productName: 清单`，窗口 1440×900（最小 960×640），CSP 为 `default-src 'self'`，打包目标 `["nsis", "msi"]`。
+- `apps/desktop/src-tauri/tauri.conf.json`：`productName: 清单`，窗口 1440×900（最小 960×640），CSP 为 `default-src 'self'`，打包目标 `["nsis"]`（MSI 已移除，见 PACKAGING.md §3）。
 - `apps/desktop/src-tauri/Cargo.toml`：`tauri = "2"`，注册 `tauri-plugin-sql`（`sqlite` feature）、`serde`、`serde_json`；`rust-version = "1.77"`。
 - `apps/desktop/src-tauri/src/lib.rs`：薄宿主，只 `tauri::Builder` 挂上 SQL 插件；已经写成 `#[cfg_attr(mobile, tauri::mobile_entry_point)]`，为移动端入口预留。
 - `apps/desktop/src-tauri/capabilities/default.json`：只授予 `core:default` 与 `sql:default` / `allow-load` / `allow-execute` / `allow-select` / `allow-close`，**没有任何网络或任意文件系统权限**。

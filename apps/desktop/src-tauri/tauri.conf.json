@@ -31,7 +31,7 @@
   },
   "bundle": {
     "active": true,
-    "targets": ["msi", "nsis"],
+    "targets": ["nsis"],
     "createUpdaterArtifacts": true,
     "publisher": "Kairos",
     "category": "Productivity",
@@ -44,10 +44,6 @@
       "icons/icon.ico"
     ],
     "windows": {
-      "wix": {
-        "language": "zh-CN",
-        "upgradeCode": "43297d5b-568f-5501-a39c-7a2d2d79db89"
-      },
       "nsis": {
         "languages": ["SimpChinese", "English"],
         "installMode": "perMachine",

@@ -1,11 +1,11 @@
 # 桌面端打包指南
 
-本文说明如何把 Tauri 2 桌面应用打包成 Windows 安装包。目标产物有两种：
+本文说明如何把 Tauri 2 桌面应用打包成 Windows 安装包。产物是：
 
-- **MSI**（WiX 生成，适合企业批量分发 / 组策略部署）
 - **NSIS `-setup.exe`**（体积更小，可自动引导安装 WebView2；perMachine 模式下双击会弹 UAC）
 
-两者可在一次构建中同时产出。
+只用 NSIS 一种，原因见 §3：`latest.json` 由 `bundle.targets` 的第一项生成，
+而 MSI 装不上 perMachine 的 NSIS 安装，会把自动更新指向一个永远失败的包。
 
 > 本仓库的桌面端位于 `apps/desktop`，Tauri 配置在
 > `apps/desktop/src-tauri/tauri.conf.json`，Rust 工程在
@@ -66,7 +66,7 @@ pnpm install --frozen-lockfile
 # 2. 自检工具链
 pnpm desktop:preflight
 
-# 3. 构建（同时产出 msi + nsis）
+# 3. 构建（产出 nsis）
 pnpm desktop:build
 ```
 
@@ -75,12 +75,12 @@ pnpm desktop:build
 ```powershell
 # PowerShell（推荐 Windows）
 powershell -ExecutionPolicy Bypass -File scripts\build-desktop.ps1
-# 只构建其中一个：
+# 显式指定目标：
 powershell -ExecutionPolicy Bypass -File scripts\build-desktop.ps1 -Bundle nsis
 
 # Git Bash / WSL
 bash scripts/build-desktop.sh
-bash scripts/build-desktop.sh msi
+bash scripts/build-desktop.sh nsis
 ```
 
 > 首次构建会编译整个 Rust 依赖树并下载 WiX / NSIS 工具，耗时通常 **10–20 分钟**，
@@ -89,13 +89,27 @@ bash scripts/build-desktop.sh msi
 
 ---
 
-## 3. 三条构建命令与产物
+## 3. 构建命令与产物
 
 | 命令 | 说明 | 产物 |
 | --- | --- | --- |
-| `pnpm desktop:build` | 按 `tauri.conf.json` 的 `bundle.targets`（即 `["msi","nsis"]`）构建 | MSI + NSIS |
-| `pnpm desktop:build:msi` | 仅构建 WiX MSI（`--bundles msi`） | 仅 `.msi` |
+| `pnpm desktop:build` | 按 `tauri.conf.json` 的 `bundle.targets`（即 `["nsis"]`）构建 | NSIS |
 | `pnpm desktop:build:nsis` | 仅构建 NSIS 安装器（`--bundles nsis`） | 仅 `*-setup.exe` |
+
+> **为什么没有 MSI。** `tauri.conf.json` 的 `bundle.targets` 现在只有 `nsis`。
+> 三个原因，都是实测过的：
+>
+> 1. **`latest.json` 取的是 `targets` 的第一项。** 曾经是 `["msi","nsis"]`，
+>    于是自动更新指向 MSI；而 MSI 无法升级 perMachine 的 NSIS 安装，
+>    `msiexec /i` 直接回滚并返回 1603。结果是「检查更新」永远装不上。
+> 2. **`installerHooks` 只有 NSIS 支持。** 跨安装模式清理和「卸载保数据库」
+>    都写在 `windows/nsis-hooks.nsh` 里，MSI 根本不会执行它们。
+> 3. **同一个 perMachine 应用出两种安装器**，会在「应用和功能」里留两条
+>    卸载项，指向同一个目录。
+>
+> 如果将来确实需要 MSI（例如企业批量部署），把它放到 `targets` 的**非首位**，
+> 并确认更新清单仍由 NSIS 生成。`apps/desktop/test/bundle-targets.test.ts`
+> 会拦住任何把它改回第一项的提交。
 
 （`pnpm tauri:build` 是等价于 `desktop:build` 的历史脚本，保留兼容。）
 
@@ -112,14 +126,12 @@ bash scripts/build-desktop.sh msi
 apps/desktop/src-tauri/target/release/
 ├── kairos.exe                              # 便携版单文件（无安装器，可直接运行/分发）
 └── bundle/
-    ├── msi/
-    │   └── Kairos_0.1.1_x64_zh-CN.msi          # WiX MSI 安装包
     └── nsis/
-        └── Kairos_0.1.1_x64-setup.exe          # NSIS 安装器
+        └── Kairos_0.4.2_x64-setup.exe          # NSIS 安装器
 ```
 
 > **文件名只用 ASCII**：`productName` 为 `Kairos`，安装包因此是
-> `Kairos_0.1.1_x64-setup.exe` / `Kairos_0.1.1_x64_zh-CN.msi`。
+> `Kairos_0.4.2_x64-setup.exe`。
 >
 > 这里踩过一个坑，值得记下来：0.1.0 的 `productName` 曾是中文「清单」。
 > Tauri 本地打出的文件名是对的，但 **GitHub Release 上传时会剥掉非 ASCII 字符**，
@@ -145,7 +157,7 @@ apps/desktop/src-tauri/target/release/
 "mainBinaryName": "kairos",            // 可执行文件固定为 kairos.exe
 "identifier": "app.kairos.local",      // 保持不变（影响注册表/数据目录/升级识别）
 "bundle": {
-  "targets": ["msi", "nsis"],
+  "targets": ["nsis"],                   // 只出 NSIS；原因见 §3
   "icon": [
     "icons/32x32.png",
     "icons/128x128.png",
@@ -153,7 +165,6 @@ apps/desktop/src-tauri/target/release/
     "icons/icon.ico"                     // Windows 必需（ico 内含多尺寸）
   ],
   "windows": {
-    "wix":  { "language": "zh-CN" },     // MSI 安装界面语言：简体中文
     "nsis": {
       "languages": ["SimpChinese", "English"],  // NSIS 支持中英双语
       "installMode": "perMachine",              // 装到 Program Files，安装需提权
@@ -174,7 +185,7 @@ apps/desktop/src-tauri/target/release/
   前把数据库复制到临时目录、卸载后再放回，所以「卸载程序」不会再吞掉用户的
   待办数据。删掉这一行等于把删库行为放回去。
 - 图标均已由 `tauri icon` 生成并**逐一核对存在**于 `apps/desktop/src-tauri/icons/`。
-- **保持 `identifier` 不变**：它决定了应用数据目录、单实例标识、MSI/WiX 识别，
+- **保持 `identifier` 不变**：它决定了应用数据目录、单实例标识、安装项识别，
   以及未来的自动更新校验；修改会导致用户数据与升级链断裂。
 
 ### Cargo release 配置
@@ -196,7 +207,7 @@ strip = true         # 去除调试符号
 
 ## 6. 代码签名（重要）
 
-**未签名的 MSI / NSIS 会触发 Windows SmartScreen 的“未知发布者”警告**，用户需要点
+**未签名的安装包会触发 Windows SmartScreen 的“未知发布者”警告**，用户需要点
 “更多信息 → 仍要运行”。对于内部分发可以接受；对公开发布建议签名。
 
 > **签名是纯本地、可选的（opt-in）。** 仓库里的 `tauri.conf.json` 故意**不含**任何签名
@@ -243,7 +254,7 @@ SignPath 后台创建 organization / project / signing policy / artifact configu
 所以固定顺序是：
 
 1. `pnpm tauri:build`：构建**未签名**安装包（此时 Tauri 会生成一份 `.sig`，是临时占位）。
-2. 把 `*-setup.exe` 与 `*.msi` 上传并提交给 SignPath，取回已签名的副本。
+2. 把 `*-setup.exe` 上传并提交给 SignPath，取回已签名的副本。
 3. 用签名后的文件**覆盖**原安装包。
 4. **重新生成 Tauri 的 `.sig`**：`tauri signer sign --app-version <version> <安装包>`，
    让 `.sig` 覆盖 Authenticode 签名后的新字节。
@@ -293,7 +304,7 @@ powershell -ExecutionPolicy Bypass -File scripts\sign-desktop.ps1 `
   -Generate `
   -File apps\desktop\src-tauri\target\release\kairos.exe
 # 已有证书时用指纹：
-#   ... -Thumbprint <40位HEX> -File <exe|msi|*-setup.exe>
+#   ... -Thumbprint <40位HEX> -File <exe|*-setup.exe>
 # 完全离线（不做时间戳）：
 #   ... -Generate -TimestampUrl '' -File <exe>
 ```
@@ -482,7 +493,6 @@ git push origin v0.2.0
 | 构建能用但运行报找不到 `WebView2Loader.dll` / 白屏 | 目标机没有 WebView2 Runtime | Win11 自带；Win10 用户用 NSIS 安装包（内含引导程序）或手动装 Evergreen Runtime |
 | 安装包文件名/快捷方式显示乱码 | 终端编码不是 UTF-8，或非 ASCII 文件名传给不支持的工具 | 用 Windows Terminal / PowerShell 7；或按第 4 节将分发文件名改为 ASCII |
 | 构建时卡在下载 WiX / NSIS 工具，或报网络错误 | Tauri 首次构建需从 GitHub 下载打包工具，网络受限 | 配置代理；或设置环境变量指向镜像/本地缓存；也可在 `bundle` 中设 `useLocalToolsDir: true` 把工具缓存在 `target/.tauri`，便于离线复用 |
-| MSI 报 `ProductVersion` 非法 | version 不符合 `major.minor.patch` | 确认 `tauri.conf.json` 的 `version` 为三段式语义化版本（MSI 主/次版本上限 255） |
 | 升级后出现两个应用 / 数据丢失 | 改了 `productName` 导致 `UpgradeCode` 变化 | **不要随意改 productName**；若必须改，先固定 `bundle.windows.wix.upgradeCode` |
 | SmartScreen 拦截 | 安装包未签名 | 见第 6 节；内部可用自签名，开源项目可用 SignPath Foundation，商业分发购买正式证书 |
 | CI 首次构建超时 | 冷编译 Rust 依赖 + 下载工具 | 缓存 `~/.cargo` 与 `apps/desktop/src-tauri/target`；见 `.github/workflows/ci.yml` 的 `desktop` job |
@@ -518,7 +528,7 @@ console.log('subsystem=', b.readUInt16LE(opt+0x44), '(2=GUI, 3=CONSOLE)');
 | --- | --- |
 | `apps/desktop/src-tauri/tauri.conf.json` | Tauri 配置：bundle targets、图标、WiX/NSIS 选项 |
 | `apps/desktop/src-tauri/Cargo.toml` | Rust 工程与 `[profile.release]` 调优 |
-| `package.json` | `desktop:build` / `desktop:build:msi` / `desktop:build:nsis` / `desktop:preflight` 脚本 |
+| `package.json` | `desktop:build` / `desktop:build:nsis` / `desktop:preflight` 脚本 |
 | `scripts/check-toolchain.mjs` | 工具链自检（退出码门禁） |
 | `scripts/check-signing.mjs` | 代码签名只读自检（`pnpm desktop:signing-check`，永远退出 0） |
 | `scripts/sign-desktop.ps1` | 本地自签名证书生成 + `signtool` 签名 + 验证 |

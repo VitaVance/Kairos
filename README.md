@@ -108,8 +108,7 @@ When an event is about to start you get a **Windows system notification**, not a
 
 | File | Notes |
 | --- | --- |
-| `Kairos_x.y.z_x64-setup.exe` | **Recommended.** Small installer, supports automatic updates |
-| `Kairos_x.y.z_x64_zh-CN.msi` | MSI package, suited to bulk deployment |
+| `Kairos_x.y.z_x64-setup.exe` | The installer — small, and the one automatic updates use |
 
 Install and launch from the Start menu.
 
@@ -160,7 +159,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md). The short version:
 
 ```bash
 corepack enable && pnpm install
-pnpm tauri build          # produces .exe / .msi
+pnpm tauri build          # produces .exe / *-setup.exe
 ```
 
 Requires Node.js ≥ 22, pnpm 11, Rust ≥ 1.77 and the MSVC toolchain. To look at the interface in a browser only, `pnpm dev` needs none of that.

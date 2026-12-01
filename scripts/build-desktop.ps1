@@ -1,7 +1,7 @@
 #Requires -Version 5.1
 <#
 .SYNOPSIS
-  Build the Tauri desktop installers (.msi + NSIS -setup.exe) and list artifacts.
+  Build the Tauri desktop installer (NSIS -setup.exe) and list artifacts.
 
 .DESCRIPTION
   Runs the preflight toolchain check, installs deps with a frozen lockfile,
@@ -9,8 +9,7 @@
   Exits non-zero on any failure.
 
 .PARAMETER Bundle
-  Optional. "msi" or "nsis" to build only one target. Omit to build both
-  (as configured in tauri.conf.json).
+  Optional. Only "nsis" is a valid target; omit to use tauri.conf.json as-is.
 
 .EXAMPLE
   powershell -ExecutionPolicy Bypass -File scripts\build-desktop.ps1
@@ -18,7 +17,7 @@
 #>
 [CmdletBinding()]
 param(
-    [ValidateSet('msi', 'nsis', '')]
+    [ValidateSet('nsis', '')]
     [string]$Bundle = ''
 )
 
@@ -77,19 +76,18 @@ Then put its PUBLIC key in tauri.conf.json -> plugins.updater.pubkey.
 
 Write-Host ''
 switch ($Bundle) {
-    'msi'  { Write-Host '==> pnpm desktop:build:msi';  & pnpm desktop:build:msi }
     'nsis' { Write-Host '==> pnpm desktop:build:nsis'; & pnpm desktop:build:nsis }
-    default { Write-Host '==> pnpm desktop:build (msi + nsis)'; & pnpm desktop:build }
+    default { Write-Host '==> pnpm desktop:build'; & pnpm desktop:build }
 }
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
 Write-Host ''
 Write-Host '==> artifacts'
 $artifacts = @()
-foreach ($sub in @('msi', 'nsis')) {
+foreach ($sub in @('nsis')) {
     $dir = Join-Path $BundleDir $sub
     if (-not (Test-Path -LiteralPath $dir)) { continue }
-    $patterns = if ($sub -eq 'msi') { @('*.msi') } else { @('*-setup.exe') }
+    $patterns = @('*-setup.exe')
     foreach ($pat in $patterns) {
         $items = Get-ChildItem -LiteralPath $dir -File -Filter $pat -ErrorAction SilentlyContinue
         if ($items) { $artifacts += $items }

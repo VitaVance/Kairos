@@ -1,7 +1,7 @@
 #Requires -Version 5.1
 <#
 .SYNOPSIS
-  Sign a built Tauri artifact (.exe / .msi / NSIS -setup.exe) with a local
+  Sign a built Tauri artifact (.exe / NSIS -setup.exe) with a local
   code-signing certificate, then prove the signature with `signtool verify /pa`.
 
 .DESCRIPTION
@@ -43,7 +43,7 @@
   powershell -ExecutionPolicy Bypass -File scripts\sign-desktop.ps1 -Generate -File apps\desktop\src-tauri\target\release\kairos.exe
 
 .EXAMPLE
-  powershell -ExecutionPolicy Bypass -File scripts\sign-desktop.ps1 -Thumbprint ABCDEF0123456789ABCDEF0123456789ABCDEF01 -File apps\desktop\src-tauri\target\release\bundle\msi\*.msi
+  powershell -ExecutionPolicy Bypass -File scripts\sign-desktop.ps1 -Thumbprint ABCDEF0123456789ABCDEF0123456789ABCDEF01 -File apps\desktop\src-tauri\target\release\bundle\nsis\*-setup.exe
 #>
 [CmdletBinding()]
 param(
@@ -113,11 +113,11 @@ if (-not $SignTool) {
 Write-Host "==> signtool: $SignTool"
 
 # ---------------------------------------------------------------------------
-# Resolve the target file (supports wildcards such as bundle\msi\*.msi).
+# Resolve the target file (supports wildcards such as bundle\nsis\*-setup.exe).
 # ---------------------------------------------------------------------------
 $targets = @(Get-Item -Path $File -ErrorAction SilentlyContinue | Where-Object { -not $_.PSIsContainer })
 if ($targets.Count -eq 0) {
-    Fail "No file matched: $File  (build the app first, or pass an existing .exe/.msi/-setup.exe)"
+    Fail "No file matched: $File  (build the app first, or pass an existing .exe/*-setup.exe)"
 }
 if ($targets.Count -gt 1) {
     Fail "Multiple files matched '$File'. Pass a single, explicit path."

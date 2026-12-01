@@ -1,10 +1,15 @@
 #!/usr/bin/env bash
-# Build the Tauri desktop installers (.msi + NSIS -setup.exe) and list artifacts.
+# Build the Tauri desktop installer (NSIS -setup.exe) and list artifacts.
 #
 # Usage:
-#   bash scripts/build-desktop.sh              # both msi + nsis (from tauri.conf.json)
-#   bash scripts/build-desktop.sh msi
+#   bash scripts/build-desktop.sh              # the target in tauri.conf.json (nsis)
 #   bash scripts/build-desktop.sh nsis
+#
+# Only NSIS is built. The MSI target was removed because `latest.json` is
+# generated from the FIRST entry in `bundle.targets`, and an MSI cannot upgrade
+# a perMachine NSIS install (msiexec rolls it back with 1603) — the in-app
+# updater would advertise an installer that never applies. `installerHooks`,
+# which keeps the database across an uninstall, is also NSIS-only.
 #
 # Requires: node, pnpm, Rust (cargo/rustc, MSVC toolchain). See docs/PACKAGING.md.
 set -euo pipefail
@@ -55,22 +60,21 @@ fi
 
 echo
 case "$BUNDLE_TARGET" in
-  "")     echo "==> pnpm desktop:build (msi + nsis)"; pnpm desktop:build ;;
-  msi)    echo "==> pnpm desktop:build:msi";         pnpm desktop:build:msi ;;
+  "")     echo "==> pnpm desktop:build (nsis)";      pnpm desktop:build ;;
   nsis)   echo "==> pnpm desktop:build:nsis";        pnpm desktop:build:nsis ;;
-  *)      echo "Unknown bundle target: $BUNDLE_TARGET (expected: msi | nsis | empty)" >&2; exit 2 ;;
+  *)      echo "Unknown bundle target: $BUNDLE_TARGET (expected: nsis | empty)" >&2; exit 2 ;;
 esac
 
 echo
 echo "==> artifacts"
 found=0
-for dir in "$BUNDLE_DIR"/msi "$BUNDLE_DIR"/nsis; do
+for dir in "$BUNDLE_DIR"/nsis; do
   [ -d "$dir" ] || continue
   while IFS= read -r -d '' f; do
     found=1
     size=$(du -h "$f" | cut -f1)
     printf '  %-10s %s\n' "$size" "$f"
-  done < <(find "$dir" -maxdepth 1 -type f \( -name '*.msi' -o -name '*-setup.exe' \) -print0 2>/dev/null)
+  done < <(find "$dir" -maxdepth 1 -type f -name '*-setup.exe' -print0 2>/dev/null)
 done
 
 if [ "$found" -eq 0 ]; then
